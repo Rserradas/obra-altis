@@ -51,8 +51,10 @@ function marcas(ini, fim) {
 export function ganttFracaoHTML(uid, vistas) {
   const u = S.uMap[uid];
   if (!u || !u.acts.length) return "";
-  const linhas = u.acts.map((a) => ({ a, r: S.res.get(a.id) })).filter((x) => x.r && x.r.provIni && x.r.provFim);
-  if (!linhas.length) return "";
+  // só o que falta fazer: as concluídas não aparecem (são contadas na nota de baixo)
+  const todas = u.acts.map((a) => ({ a, r: S.res.get(a.id) })).filter((x) => x.r && x.r.provIni && x.r.provFim);
+  const linhas = todas.filter((x) => x.r.estado !== "concluida"), nConc = todas.length - linhas.length;
+  if (!linhas.length) return todas.length ? `<p class="rv-nota rg-leg">Todas as ${todas.length} atividades desta fração estão concluídas.</p>` : "";
   let ini = linhas.reduce((m, { r }) => [r.provIni, r.prevIni].filter(Boolean).reduce((p, q) => (q < p ? q : p), m), linhas[0].r.provIni);
   let fim = linhas.reduce((m, { r }) => [r.provFim, r.prevFim].filter(Boolean).reduce((p, q) => (q > p ? q : p), m), linhas[0].r.provFim);
   if (S.hoje < ini) ini = S.hoje; if (S.hoje > fim) fim = S.hoje;
@@ -75,9 +77,9 @@ export function ganttFracaoHTML(uid, vistas) {
   return `<div class="rg-g">
     <div class="rg-g-l rg-g-cab"><span class="rg-g-n">Planeamento</span><span class="rg-g-t rg-g-ax">${ticks}</span><span class="rg-g-p"></span></div>
     <div class="rg-g-c" style="--hoje:${hojeX.toFixed(2)}">${linhas.map(fila).join("")}</div>
-    <p class="rv-nota rg-leg">${pl(linhas.length, "atividade", "atividades")} de ${fd(ini, true)} a ${fd(fim, true)} · a negrito as vistoriadas neste relatório · linha vermelha: hoje</p>
+    <p class="rv-nota rg-leg">${pl(linhas.length, "atividade por concluir", "atividades por concluir")} de ${fd(ini, true)} a ${fd(fim, true)}${nConc ? ` · ${pl(nConc, "concluída não aparece", "concluídas não aparecem")}` : ""} · a negrito as vistoriadas neste relatório · linha vermelha: hoje</p>
   </div>`;
 }
 
 /** Legenda das cores do Gantt (uma vez, antes das frações). */
-export const legendaGanttHTML = () => `<p class="rv-nota rg-leg rg-leg-g"><span class="rg-k conc"></span> concluída <span class="rg-k curso"></span> em curso (parte escura: percentagem feita) <span class="rg-k atr"></span> atrasada <span class="rg-k bloq"></span> à espera de outras <span class="rg-k ini"></span> por iniciar <span class="rg-k prev"></span> previsão</p>`;
+export const legendaGanttHTML = () => `<p class="rv-nota rg-leg rg-leg-g"><span class="rg-k curso"></span> em curso (parte escura: percentagem feita) <span class="rg-k atr"></span> atrasada <span class="rg-k bloq"></span> à espera de outras <span class="rg-k ini"></span> por iniciar <span class="rg-k prev"></span> previsão</p>`;

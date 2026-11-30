@@ -230,7 +230,7 @@ export function relVistView() {
         </section>
 
         <section class="rv-sec"><h2>${++sec}. Registo por fração</h2>
-          <p class="rv-nota">"Vistoria anterior" é a última vistoria antes deste período; "Agora" é a percentagem verificada no fim do período; "Evolução" é a diferença entre as duas, em pontos percentuais (pp). Por baixo de cada especialidade estão as observações e as fotografias dessa especialidade; toque numa fotografia para a ver em grande. Cada fração começa com o seu Gantt, com todas as atividades. As linhas a vermelho são as especialidades em que a percentagem do fiscal difere 15 pontos ou mais da do empreiteiro.</p>
+          <p class="rv-nota">"Vistoria anterior" é a última vistoria antes deste período; "Agora" é a percentagem verificada no fim do período; "Evolução" é a diferença entre as duas, em pontos percentuais (pp). Por baixo de cada especialidade estão as observações e as fotografias dessa especialidade; toque numa fotografia para a ver em grande. Cada fração começa com o seu Gantt, com todas as atividades que faltam concluir. As linhas a vermelho são as especialidades em que a percentagem do fiscal difere 15 pontos ou mais da do empreiteiro.</p>
           ${legendaGanttHTML()}
           ${ordemU.map((uid) => `<div class="rv-u"><h3><span class="mono">${esc(nomeU(uid))}</span><small>${esc(descU(uid))}${S.uMap[uid] ? ` · avanço ${S.uMap[uid].pct}%` : ""}</small></h3>
             ${ganttFracaoHTML(uid, new Set(porU.get(uid).map((l) => l.ativ).filter(Boolean)))}
