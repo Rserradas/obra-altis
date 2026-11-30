@@ -1884,6 +1884,19 @@ details.fs-d[open] > summary::before { transform: rotate(90deg); }
   .fs-d1 b { font-size: 10.5pt; font-weight: 800; color: #000; }
   .fs-d1 small, .fs-eq { font-size: 7.5pt; color: #444; }
 }
+/* mudar as datas de várias (Minha semana) */
+.md-dlg { max-width: 560px; }
+.md-ops { display: flex; flex-direction: column; gap: 8px; }
+.md-op { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; }
+.md-op.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.md-op > input { margin-top: 4px; flex: 0 0 auto; }
+.md-c { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.md-c b { min-width: 130px; }
+.md-c .inp { width: auto; max-width: 100%; }
+.md-c small { flex-basis: 100%; }
+.md-n { display: inline-flex; align-items: center; gap: 6px; }
+.md-n .inp { width: 90px; }
+@media (max-width: 640px) { .md-c b { min-width: 0; flex-basis: 100%; } }
 /* gantt: níveis (Ver por), arrastáveis */
 .gniv { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
 .gniv-l { font-weight: 700; font-size: .88rem; }

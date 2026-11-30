@@ -466,6 +466,114 @@ export async function recalcularInicioVarias(ids) {
   toast(alvo.length === 1 ? `Início recalculado: ${fd(alvo[0].para)}` : `Início recalculado em ${alvo.length} atividades`);
   return true;
 }
+/* ---- Mudar as datas previstas de várias atividades de uma vez (Minha semana, Escolher várias) */
+function dialogoDatas(n, nCurso) {
+  return new Promise((resolve) => {
+    document.querySelectorAll('[data-dw="dlg"]').forEach((e) => e.remove());
+    const hoje = S.hoje, ult = ui.mdUlt || { modo: nCurso === n ? "mover" : "ini", ini: hoje, dias: 7, fim: addDays(hoje, 7) };
+    const op = (k, tit, corpo, nota) => `<label class="md-op ${ult.modo === k ? "on" : ""}"><input type="radio" name="mdm" value="${k}" ${ult.modo === k ? "checked" : ""}><span class="md-c"><b>${tit}</b>${corpo}<small class="note">${nota}</small></span></label>`;
+    document.body.insertAdjacentHTML("beforeend", `<div class="scrim dlg-s" data-dw="dlg"></div>
+      <div class="dlg md-dlg" data-dw="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">Mudar as datas de ${n} atividade${n === 1 ? "" : "s"}</h2>
+      <div class="dlg-t"><p class="note" style="margin-top:0">Escolha como. Antes de gravar mostro o que muda em cada uma.${nCurso ? ` ${nCurso === n ? (n === 1 ? "Já está em curso" : "Estão todas em curso") : `${nCurso === 1 ? "Uma já está" : nCurso + " já estão"} em curso`}: nessas só o fim pode mudar.` : ""}</p>
+        <div class="md-ops">
+          ${op("ini", "Começar a", `<input class="inp" type="date" id="mdIni" value="${ult.ini}">`, "As que ainda não começaram passam a começar nesse dia, com o mesmo prazo. As em curso ficam como estão.")}
+          ${op("mover", "Adiar ou antecipar", `<span class="md-n"><input class="inp num" type="number" id="mdDias" value="${ult.dias}" step="1" inputmode="numeric"> dias</span>`, "Todas andam esse número de dias (com menos à frente, antecipa). As que não começaram mudam o início e o fim; as em curso só o fim.")}
+          ${op("fim", "Acabar a", `<input class="inp" type="date" id="mdFim" value="${ult.fim}">`, "Todas passam a acabar nesse dia. Nas que ainda não começaram muda o prazo.")}
+        </div></div>
+      <div class="dlg-b"><button class="btn pri" data-md="ok">Ver o que muda</button><button class="btn" data-md="nao">Cancelar</button></div></div>`);
+    const dlg = document.querySelector(".md-dlg");
+    const fim = (v) => { document.querySelectorAll('[data-dw="dlg"]').forEach((e) => e.remove()); document.removeEventListener("keydown", tecla); resolve(v); };
+    const tecla = (e) => { if (e.key === "Escape") { e.stopPropagation(); fim(null); } };
+    document.addEventListener("keydown", tecla);
+    const marca = () => dlg.querySelectorAll(".md-op").forEach((l) => l.classList.toggle("on", l.querySelector("input[type=radio]").checked));
+    dlg.querySelectorAll("input[type=radio]").forEach((r) => (r.onchange = marca));
+    // mexer num campo escolhe essa opção
+    [["mdIni", "ini"], ["mdDias", "mover"], ["mdFim", "fim"]].forEach(([id, k]) => { const el = dlg.querySelector("#" + id); el.addEventListener("focus", () => { dlg.querySelector(`input[value="${k}"]`).checked = true; marca(); }); });
+    dlg.querySelector('[data-md="nao"]').onclick = () => fim(null);
+    document.querySelector('.dlg-s[data-dw="dlg"]').onclick = () => fim(null);
+    dlg.querySelector('[data-md="ok"]').onclick = () => {
+      const modo = dlg.querySelector("input[name=mdm]:checked").value;
+      const v = { modo, ini: dlg.querySelector("#mdIni").value, dias: parseInt(dlg.querySelector("#mdDias").value, 10), fim: dlg.querySelector("#mdFim").value };
+      if ((modo === "ini" && !v.ini) || (modo === "fim" && !v.fim)) return toast("Escolha uma data.", { anular: false });
+      if (modo === "mover" && (!Number.isFinite(v.dias) || v.dias === 0)) return toast("Escreva o número de dias (por exemplo 7, ou -3 para antecipar).", { anular: false });
+      ui.mdUlt = { ...ult, ...v };
+      fim(v);
+    };
+    dlg.querySelector(`input[value="${ult.modo}"]`).focus();
+  });
+}
+/** Plano de datas para várias: devolve as atividades que mudam (de e para), as que ficam como estão e porquê. */
+export function planoDatasVarias(ids, { modo, ini, dias, fim }) {
+  const todas = ids.map((id) => S.acts[id]).filter((a) => a && S.res.get(a.id) && S.res.get(a.id).estado !== "concluida");
+  const patches = new Map(), ficam = [], quer = new Map();
+  for (const a of todas) {
+    const r = S.res.get(a.id);
+    if (!a.realInicio) {
+      if (modo === "ini") quer.set(a.id, ini);
+      else if (modo === "mover") quer.set(a.id, addDays(r.prevIni, dias));
+      else if (fim < r.prevIni) ficam.push({ a, porque: `começa a ${fd(r.prevIni)}, depois de ${fd(fim)}` });
+      else patches.set(a.id, { duracaoManual: diffDays(r.prevIni, fim), fimPrevisto: null, dataOk: true });
+      if (quer.has(a.id)) patches.set(a.id, { inicioPrevisto: quer.get(a.id), dataOk: true, ...prazoDe(a.id) });
+    } else {
+      if (modo === "ini") { ficam.push({ a, porque: "já começou" }); continue; }
+      const novo = modo === "mover" ? addDays(r.prevFim, dias) : fim;
+      if (novo < a.realInicio) ficam.push({ a, porque: `começou a ${fd(a.realInicio)}` });
+      else patches.set(a.id, { fimPrevisto: novo, dataOk: true });
+    }
+  }
+  // as que não começaram não podem começar antes das de que dependem (também das escolhidas, já com a data nova)
+  const limitadas = new Map();
+  const sim = () => schedule(Object.values(S.acts).map((x) => (patches.has(x.id) ? { ...x, ...patches.get(x.id) } : x)), S.cfg.regras || {}, S.hoje, S.cfg.duracoes || {}, optsMotor());
+  let res = sim();
+  for (let volta = 0; volta < 30 && quer.size; volta++) {
+    let mudou = false;
+    for (const [id, want] of quer) {
+      const r = res.get(id); let es = null, quem = null;
+      for (const d of r.preds) { const pr = res.get(d.id); if (!pr || pr.estado === "concluida") continue; const c = d.tipo === "SS" ? pr.provIni : addDays(pr.provFim, 1); if (!es || c > es) { es = c; quem = S.acts[d.id]; } }
+      const p = patches.get(id);
+      const dia = es && want < es ? es : want;
+      if (p.inicioPrevisto !== dia) { p.inicioPrevisto = dia; mudou = true; }
+      if (dia !== want) limitadas.set(id, quem); else limitadas.delete(id);
+    }
+    if (!mudou) break;
+    res = sim();
+  }
+  const muda = [], seguintes = [];
+  for (const [id] of patches) {
+    const a = S.acts[id], r0 = S.res.get(id), r1 = res.get(id);
+    if (r0.prevIni === r1.prevIni && r0.prevFim === r1.prevFim) { ficam.push({ a, porque: "as datas já eram essas" }); patches.delete(id); continue; }
+    muda.push({ a, de: [r0.prevIni, r0.prevFim], para: [r1.prevIni, r1.prevFim], limite: limitadas.get(id) || null, curso: !!a.realInicio });
+  }
+  const escolhidas = new Set(ids);
+  for (const [id, r1] of res) { if (escolhidas.has(id)) continue; const r0 = S.res.get(id); if (r0 && r0.estado !== "concluida" && (r0.prevIni !== r1.prevIni || r0.prevFim !== r1.prevFim)) seguintes.push(id); }
+  return { muda, ficam, patches, seguintes };
+}
+export async function mudarDatasVarias(ids) {
+  const vivas = ids.filter((id) => S.acts[id] && S.res.get(id) && S.res.get(id).estado !== "concluida");
+  if (!vivas.length) { toast("As escolhidas já estão concluídas.", { anular: false }); return false; }
+  const v = await dialogoDatas(vivas.length, vivas.filter((id) => S.acts[id].realInicio).length);
+  if (!v) return false;
+  const { muda, ficam, patches, seguintes } = planoDatasVarias(vivas, v);
+  if (!muda.length) { toast(`Nenhuma muda${ficam.length ? ": " + [...new Set(ficam.map((f) => f.porque))].join("; ") : ""}.`, { anular: false }); return false; }
+  const per = (x) => `${fd(x[0])} a ${fd(x[1])}`;
+  const resumo = v.modo === "ini" ? `começar a ${fd(v.ini, true)}` : v.modo === "fim" ? `acabar a ${fd(v.fim, true)}` : v.dias > 0 ? `adiar ${v.dias} dia${v.dias === 1 ? "" : "s"}` : `antecipar ${-v.dias} dia${v.dias === -1 ? "" : "s"}`;
+  const nLim = muda.filter((m) => m.limite).length;
+  const k = await perguntar({
+    titulo: `Mudar as datas de ${muda.length} atividade${muda.length === 1 ? "" : "s"}?`,
+    texto: `<p>Para ${esc(resumo)}, fica assim (previsão de início a fim):</p>
+      <ul class="dlg-l">${muda.slice(0, 10).map((m) => `<li>${esc(nomeAtiv(m.a))} em ${esc(m.a.unidade)}: ${per(m.de)} passa a <b>${per(m.para)}</b>${m.curso ? ` <span class="note">(em curso: só o fim)</span>` : ""}${m.limite ? ` <span class="note">(não pode começar antes de ${esc(nomeAtiv(m.limite))}${m.limite.unidade !== m.a.unidade ? " em " + esc(m.limite.unidade) : ""} acabar)</span>` : ""}</li>`).join("")}${muda.length > 10 ? `<li class="note">e mais ${muda.length - 10}</li>` : ""}</ul>
+      ${nLim ? `<p class="note">${nLim === 1 ? "Uma fica" : nLim + " ficam"} no primeiro dia possível, por causa das atividades de que ${nLim === 1 ? "depende" : "dependem"}.</p>` : ""}
+      ${ficam.length ? `<p class="note">${ficam.length === 1 ? "Uma fica como está" : ficam.length + " ficam como estão"}: ${esc(ficam.slice(0, 4).map((f) => `${nomeAtiv(f.a)} em ${f.a.unidade} (${f.porque})`).join("; "))}${ficam.length > 4 ? " e mais " + (ficam.length - 4) : ""}.</p>` : ""}
+      ${seguintes.length ? `<p class="note">Com isto, ${seguintes.length === 1 ? "mais uma atividade seguinte acerta" : `mais ${seguintes.length} atividades seguintes acertam`} as datas sozinha${seguintes.length === 1 ? "" : "s"}.</p>` : ""}
+      <p class="note">Se se enganar, carregue em Anular na mensagem que aparece a seguir.</p>`,
+    opcoes: [{ k: "sim", l: `Sim, mudar ${muda.length}`, estilo: "pri" }, { k: "nao", l: "Cancelar" }],
+  });
+  if (k !== "sim") return false;
+  await store.updateMuitas(muda.map((m) => ({ id: m.a.id, patch: patches.get(m.a.id) })),
+    { tipo: "previsao", texto: muda.length === 1 ? `Novas datas de ${nomeAtiv(muda[0].a)} em ${muda[0].a.unidade}: ${per(muda[0].para)}` : `Mudou as datas de ${muda.length} atividades (${resumo})` });
+  toast(muda.length === 1 ? `Datas mudadas: ${per(muda[0].para)}` : `Datas mudadas em ${muda.length} atividades`);
+  return true;
+}
 export async function recalcularFim(ids) {
   const todas = ids.map((id) => S.acts[id]).filter(Boolean);
   const mexida = (a) => !!a.fimPrevisto || (a.duracaoManual != null && a.duracaoManual !== "");
