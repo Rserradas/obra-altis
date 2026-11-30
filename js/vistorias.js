@@ -146,7 +146,6 @@ export function relVistView() {
         const corrigido = x.regs.map((r) => r.corrigidoEm).filter(Boolean).sort().pop() || null;
         return { ...x, a, corrigido, nome: (a && nomeAtiv(a)) || d1.esp || "Atividade", antes: d0.antes ?? null, depois: depois ?? null, emp: [...x.regs].reverse().map((r) => r.dados && r.dados.emp).find((v) => v != null) ?? (a ? Math.round(Number(a.pctEmp) || 0) : null), notas, velhas: [...velhas], semDados: !prim.dados, texto: ult.texto, prev, confirmado };
       });
-      const atencao = linhas.filter((l) => l.depois != null && l.emp != null && Math.abs(l.depois - l.emp) >= 15);
       const diasEntre = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
       const parado = linhas.filter((l) => l.prev && l.prev.pct != null && l.depois != null && l.depois < 100 && l.depois <= l.prev.pct && diasEntre(l.prev.em, (l.regs[l.regs.length - 1] || {}).em || new Date().toISOString()) >= 7);
       const porU = new Map();
@@ -202,7 +201,6 @@ export function relVistView() {
           <div><b>${visitadas.size}</b><span>${visitadas.size === 1 ? "fração visitada" : "frações visitadas"}</span></div>
           <div><b>${linhas.length}</b><span>${linhas.length === 1 ? "especialidade vistoriada" : "especialidades vistoriadas"}</span></div>
           <div><b>${fotos.length}</b><span>${fotos.length === 1 ? "fotografia" : "fotografias"}</span></div>
-          <div class="${atencao.length ? "mau" : ""}"><b>${atencao.length}</b><span>${atencao.length === 1 ? "diferença com o empreiteiro" : "diferenças com o empreiteiro"}</span></div>
           <div class="${parado.length ? "aviso" : ""}"><b>${parado.length}</b><span>sem avanço desde a vistoria anterior</span></div>
           <div class="${nPendAb ? "aviso" : ""}"><b>${nPendAb}</b><span>${nPendAb === 1 ? "pendente por resolver" : "pendentes por resolver"}</span></div>
         </div>
@@ -213,11 +211,6 @@ export function relVistView() {
         </section>
 
         <section class="rv-sec"><h2>${++sec}. Pontos de atenção</h2>
-          <h3 class="rv-sub">Diferenças entre o fiscal e o empreiteiro</h3>
-          ${atencao.length ? `<p class="rv-nota">Especialidades em que a percentagem verificada pelo fiscal difere 15 pontos ou mais da indicada pelo empreiteiro.</p>
-          <table class="rv-t"><thead><tr><th>Fração</th><th>Especialidade</th><th class="n">Fiscal</th><th class="n">Empreiteiro</th><th class="n">Diferença</th></tr></thead><tbody>
-          ${atencao.map((l) => `<tr><td class="mono">${esc(nomeU(l.unidade))}</td><td>${esc(l.nome)}</td><td class="n"><b>${pctTxt(l.depois)}</b></td><td class="n">${pctTxt(l.emp)}</td><td class="n mau">${l.depois - l.emp > 0 ? "+" : ""}${l.depois - l.emp} pp</td></tr>`).join("")}
-          </tbody></table>` : `<p class="rv-nota">Sem diferenças relevantes entre o fiscal e o empreiteiro.</p>`}
           <h3 class="rv-sub">Sem avanço desde a vistoria anterior</h3>
           ${parado.length ? `<p class="rv-nota">Especialidades por concluir que estão com a mesma percentagem (ou menos) do que na vistoria anterior, feita há 7 dias ou mais.</p>
           <table class="rv-t"><thead><tr><th>Fração</th><th>Especialidade</th><th class="n">Vistoria anterior</th><th class="n">Agora</th><th class="n">Parado há</th></tr></thead><tbody>
@@ -237,12 +230,12 @@ export function relVistView() {
         </section>
 
         <section class="rv-sec"><h2>${++sec}. Registo por fração</h2>
-          <p class="rv-nota">"Vistoria anterior" é a última vistoria antes deste período; "Agora" é a percentagem verificada no fim do período; "Evolução" é a diferença entre as duas, em pontos percentuais (pp). Por baixo de cada especialidade estão as observações e as fotografias dessa especialidade; toque numa fotografia para a ver em grande. Cada fração começa com o seu Gantt, com todas as atividades.</p>
+          <p class="rv-nota">"Vistoria anterior" é a última vistoria antes deste período; "Agora" é a percentagem verificada no fim do período; "Evolução" é a diferença entre as duas, em pontos percentuais (pp). Por baixo de cada especialidade estão as observações e as fotografias dessa especialidade; toque numa fotografia para a ver em grande. Cada fração começa com o seu Gantt, com todas as atividades. As linhas a vermelho são as especialidades em que a percentagem do fiscal difere 15 pontos ou mais da do empreiteiro.</p>
           ${legendaGanttHTML()}
           ${ordemU.map((uid) => `<div class="rv-u"><h3><span class="mono">${esc(nomeU(uid))}</span><small>${esc(descU(uid))}${S.uMap[uid] ? ` · avanço ${S.uMap[uid].pct}%` : ""}</small></h3>
             ${ganttFracaoHTML(uid, new Set(porU.get(uid).map((l) => l.ativ).filter(Boolean)))}
             <table class="rv-t"><thead><tr><th>Especialidade</th><th class="n">Vistoria anterior</th><th class="n">Agora</th><th class="n">Evolução</th><th class="n">Empreiteiro</th></tr></thead>
-            ${porU.get(uid).map((l) => { const at = atencao.includes(l) ? "at" : "", figs = fotosDe(l.ativ, l.nome, [...l.notas, ...l.velhas]), notas = l.notas.map((t) => esc(t)).join(" · ");
+            ${porU.get(uid).map((l) => { const at = l.depois != null && l.emp != null && Math.abs(l.depois - l.emp) >= 15 ? "at" : "", figs = fotosDe(l.ativ, l.nome, [...l.notas, ...l.velhas]), notas = l.notas.map((t) => esc(t)).join(" · ");
               const obs = l.confirmado || notas || figs ? `<tr class="rv-obs ${at}"><td colspan="5">${l.confirmado || notas ? `<div>${l.confirmado ? `<span class="rv-conf">Confirmado sem alteração</span> ` : ""}${notas}</div>` : ""}${figs ? `<div class="rv-fl">${figs}</div>` : ""}</td></tr>` : "";
               return `<tbody class="rv-esp${obs ? " com-obs" : ""}${figs ? " com-fotos" : ""}"><tr class="${at}"><td><b>${esc(l.nome)}</b>${l.a ? ` <button class="lnk-b no-print rv-fic" data-a="${l.a.id}">ficha</button>` : ""}</td>
               ${l.semDados && l.depois == null ? `<td colspan="4" class="rv-ant">${esc(l.texto || "")}</td>` : (() => {
