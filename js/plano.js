@@ -336,7 +336,7 @@ export const pctEdHTML = (a) => `<label class="pct-ed" title="Percentagem feita 
 export const listaNomes = (xs, max = 6) => `<ul class="dlg-l">${xs.slice(0, max).map((a) => `<li>${esc(nomeAtiv(a))} em ${esc(a.unidade)}</li>`).join("")}${xs.length > max ? `<li class="note">e mais ${xs.length - max}</li>` : ""}</ul>`;
 export async function concluirVarias(ids, v, ini) {
   if (!dataCompleta(v)) { toast("Escolha uma data completa.", { anular: false }); return false; }
-  if (v > S.hoje) { toast("A data de conclusão não pode ser no futuro.", { anular: false }); return false; }
+  if (v > S.hoje) { toast("Concluir regista o fim real, que não pode ser no futuro. Para planear datas futuras, use Gravar datas.", { anular: false }); return false; }
   if (ini && !dataCompleta(ini)) { toast("Escolha uma data de início completa.", { anular: false }); return false; }
   if (ini && ini > v) { toast("A data de início não pode ser depois da data de fim.", { anular: false }); return false; }
   const todas = ids.map((id) => S.acts[id]).filter(Boolean);
@@ -365,7 +365,7 @@ export async function concluirVarias(ids, v, ini) {
 }
 export async function iniciarVarias(ids, v) {
   if (!dataCompleta(v)) { toast("Escolha uma data completa.", { anular: false }); return false; }
-  if (v > S.hoje) { toast("A data de início real não pode ser no futuro.", { anular: false }); return false; }
+  if (v > S.hoje) { toast("Iniciar regista o início real, que não pode ser no futuro. Para planear datas futuras, use Gravar datas.", { anular: false }); return false; }
   const todas = ids.map((id) => S.acts[id]).filter(Boolean);
   const alvo = todas.filter((a) => { const e = S.res.get(a.id).estado; return e === "por_iniciar" || e === "bloqueada"; });
   if (!alvo.length) { toast("As atividades escolhidas já estão iniciadas ou concluídas.", { anular: false }); return false; }
@@ -509,6 +509,7 @@ export function planoDatasVarias(ids, { modo, ini, dias, fim }) {
   for (const a of todas) {
     const r = S.res.get(a.id);
     if (!a.realInicio) {
+      if (modo === "datas") { quer.set(a.id, ini); patches.set(a.id, { inicioPrevisto: ini, duracaoManual: diffDays(ini, fim), fimPrevisto: null, dataOk: true }); continue; }
       if (modo === "ini") quer.set(a.id, ini);
       else if (modo === "mover") quer.set(a.id, addDays(r.prevIni, dias));
       else if (fim < r.prevIni) ficam.push({ a, porque: `começa a ${fd(r.prevIni)}, depois de ${fd(fim)}` });
@@ -516,7 +517,7 @@ export function planoDatasVarias(ids, { modo, ini, dias, fim }) {
       if (quer.has(a.id)) patches.set(a.id, { inicioPrevisto: quer.get(a.id), dataOk: true, ...prazoDe(a.id) });
     } else {
       if (modo === "ini") { ficam.push({ a, porque: "já começou" }); continue; }
-      const novo = modo === "mover" ? addDays(r.prevFim, dias) : fim;
+      const novo = modo === "mover" ? addDays(r.prevFim, dias) : fim; // em "datas", só o fim: o início real fica
       if (novo < a.realInicio) ficam.push({ a, porque: `começou a ${fd(a.realInicio)}` });
       else patches.set(a.id, { fimPrevisto: novo, dataOk: true });
     }
@@ -548,20 +549,25 @@ export function planoDatasVarias(ids, { modo, ini, dias, fim }) {
   for (const [id, r1] of res) { if (escolhidas.has(id)) continue; const r0 = S.res.get(id); if (r0 && r0.estado !== "concluida" && (r0.prevIni !== r1.prevIni || r0.prevFim !== r1.prevFim)) seguintes.push(id); }
   return { muda, ficam, patches, seguintes };
 }
-export async function mudarDatasVarias(ids) {
+/** ids e, opcionalmente, as datas já escolhidas (Gravar datas da Minha semana: { modo: "datas", ini, fim }); sem elas, pergunta como. */
+export async function mudarDatasVarias(ids, dado = null) {
   const vivas = ids.filter((id) => S.acts[id] && S.res.get(id) && S.res.get(id).estado !== "concluida");
   if (!vivas.length) { toast("As escolhidas já estão concluídas.", { anular: false }); return false; }
-  const v = await dialogoDatas(vivas.length, vivas.filter((id) => S.acts[id].realInicio).length);
+  if (dado && dado.modo === "datas") {
+    if (!dataCompleta(dado.ini) || !dataCompleta(dado.fim)) { toast("Escolha a data de início e a de fim.", { anular: false }); return false; }
+    if (dado.fim < dado.ini) { toast("A data de fim não pode ser antes da de início.", { anular: false }); return false; }
+  }
+  const v = dado || (await dialogoDatas(vivas.length, vivas.filter((id) => S.acts[id].realInicio).length));
   if (!v) return false;
   const { muda, ficam, patches, seguintes } = planoDatasVarias(vivas, v);
   if (!muda.length) { toast(`Nenhuma muda${ficam.length ? ": " + [...new Set(ficam.map((f) => f.porque))].join("; ") : ""}.`, { anular: false }); return false; }
   const per = (x) => `${fd(x[0])} a ${fd(x[1])}`;
-  const resumo = v.modo === "ini" ? `começar a ${fd(v.ini, true)}` : v.modo === "fim" ? `acabar a ${fd(v.fim, true)}` : v.dias > 0 ? `adiar ${v.dias} dia${v.dias === 1 ? "" : "s"}` : `antecipar ${-v.dias} dia${v.dias === -1 ? "" : "s"}`;
+  const resumo = v.modo === "datas" ? `ficar de ${fd(v.ini, true)} a ${fd(v.fim, true)}` : v.modo === "ini" ? `começar a ${fd(v.ini, true)}` : v.modo === "fim" ? `acabar a ${fd(v.fim, true)}` : v.dias > 0 ? `adiar ${v.dias} dia${v.dias === 1 ? "" : "s"}` : `antecipar ${-v.dias} dia${v.dias === -1 ? "" : "s"}`;
   const nLim = muda.filter((m) => m.limite).length;
   const k = await perguntar({
     titulo: `Mudar as datas de ${muda.length} atividade${muda.length === 1 ? "" : "s"}?`,
     texto: `<p>Para ${esc(resumo)}, fica assim (previsão de início a fim):</p>
-      <ul class="dlg-l">${muda.slice(0, 10).map((m) => `<li>${esc(nomeAtiv(m.a))} em ${esc(m.a.unidade)}: ${per(m.de)} passa a <b>${per(m.para)}</b>${m.curso ? ` <span class="note">(em curso: só o fim)</span>` : ""}${m.limite ? ` <span class="note">(não pode começar antes de ${esc(nomeAtiv(m.limite))}${m.limite.unidade !== m.a.unidade ? " em " + esc(m.limite.unidade) : ""} acabar)</span>` : ""}</li>`).join("")}${muda.length > 10 ? `<li class="note">e mais ${muda.length - 10}</li>` : ""}</ul>
+      <ul class="dlg-l">${muda.slice(0, 10).map((m) => `<li>${esc(nomeAtiv(m.a))} em ${esc(m.a.unidade)}: ${per(m.de)} passa a <b>${per(m.para)}</b>${m.curso ? ` <span class="note">(em curso: só o fim, o início é o real)</span>` : ""}${m.limite ? ` <span class="note">(não pode começar antes de ${esc(nomeAtiv(m.limite))}${m.limite.unidade !== m.a.unidade ? " em " + esc(m.limite.unidade) : ""} acabar)</span>` : ""}</li>`).join("")}${muda.length > 10 ? `<li class="note">e mais ${muda.length - 10}</li>` : ""}</ul>
       ${nLim ? `<p class="note">${nLim === 1 ? "Uma fica" : nLim + " ficam"} no primeiro dia possível, por causa das atividades de que ${nLim === 1 ? "depende" : "dependem"}.</p>` : ""}
       ${ficam.length ? `<p class="note">${ficam.length === 1 ? "Uma fica como está" : ficam.length + " ficam como estão"}: ${esc(ficam.slice(0, 4).map((f) => `${nomeAtiv(f.a)} em ${f.a.unidade} (${f.porque})`).join("; "))}${ficam.length > 4 ? " e mais " + (ficam.length - 4) : ""}.</p>` : ""}
       ${seguintes.length ? `<p class="note">Com isto, ${seguintes.length === 1 ? "mais uma atividade seguinte acerta" : `mais ${seguintes.length} atividades seguintes acertam`} as datas sozinha${seguintes.length === 1 ? "" : "s"}.</p>` : ""}
