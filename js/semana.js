@@ -77,18 +77,16 @@ export function semanaView() {
       : `<div class="empty">${w.equipa || w.bloco || w.grupo ? `Nada nesta lista com estes filtros. <button class="btn sm" data-semtirar>Tirar filtros</button>` : "Nada nesta lista."}</div>`}
   </section>`; };
   const nSel = sel.size, dSel = nSel ? "" : "disabled";
-  const semIni = ui.semIni || hoje, semFim = ui.semFim || hoje;
   const barra = esc0 ? `<div class="vbar sembar" id="sembar">
       <span class="vb-l"><b class="num">${nSel ? `${nSel} escolhida${nSel === 1 ? "" : "s"}` : "Marque as atividades na lista"}</b>${nSel ? `<button class="btn sm ghost vb-seg" id="semLimpa">Limpar</button>` : ""}</span>
-      <span class="sem-d"><label>Início<input class="inp" type="date" id="semIniD" value="${semIni}" max="${hoje}"></label><label>Fim<input class="inp" type="date" id="semFimD" value="${semFim}" max="${hoje}"></label></span>
-      <span class="sitbar-b"><button class="btn" id="semIniB" ${dSel} title="Ficam em curso a partir da data de início">Iniciar</button><button class="btn ok" id="semConcB" ${dSel} title="Ficam concluídas na data de fim; as que ainda não tinham começado ficam com a data de início">Concluir</button><button class="btn" id="semDatasB" ${dSel} title="Mudar a previsão: começar num dia, adiar ou antecipar uns dias, ou acabar num dia">Mudar datas</button></span>
+      <span class="sitbar-b"><button class="btn" id="semIniB" ${dSel} title="Registar que já começaram em obra (pede o dia)">Iniciar…</button><button class="btn ok" id="semConcB" ${dSel} title="Registar que já estão feitas (pede o dia)">Concluir…</button><button class="btn" id="semDatasB" ${dSel} title="Mudar o planeamento: começar num dia, adiar ou antecipar uns dias, ou acabar num dia">Mudar datas previstas…</button></span>
     </div>` : "";
   const blocosHTML = `<div class="chips no-print" role="group" aria-label="Bloco">${["", "A", "B", "C", "D", "Geral"].map((b) => `<button class="chip ${w.bloco === b ? "on" : ""}" data-sb="${b}">${b === "Geral" ? "Geral" : b ? "Bloco " + b : "Todos os blocos"}</button>`).join("")}</div>`;
   const filtrosHTML = `<div class="filters no-print"><label class="f">Equipa<select class="inp" id="sEq"><option value="">Todas as equipas</option>${S.equipasTodas.map((e) => `<option ${w.equipa === e ? "selected" : ""}>${esc(e)}</option>`).join("")}<option value="_sem" ${w.equipa === "_sem" ? "selected" : ""}>Sem equipa atribuída</option></select></label>${grupoSelectHTML("sGr", w.grupo)}${fFolha ? filtrosFolhaHTML(fFolha) : ""}</div>`;
   const tabsHTML = `<div class="tabs sem-tabs no-print" role="tablist"><button data-stab="lista" class="${folha ? "" : "on"}" role="tab" aria-selected="${!folha}">Lista</button><button data-stab="folha" class="${folha ? "on" : ""}" role="tab" aria-selected="${folha}">Folha da semana</button></div>`;
   const cabHTML = `<div class="card-h no-print"><h1>A minha semana</h1><span class="note">De hoje, ${fd(hoje)}, a ${fd(lim)} · <a href="#proximas">Ver as próximas semanas</a></span><span class="sem-hb">${semFiltros ? `<button class="btn sm warn sem-tirar" id="semTirar" title="Mostrar tudo: todos os blocos, andares, apartamentos, equipas e grupos">Tirar filtros (${semFiltros})</button>` : ""}${can("executar") && !folha ? `<button class="btn sm ${esc0 ? "warn" : ""}" id="semEsc" title="${esc0 ? "Volta à lista normal" : "Marcar várias atividades e iniciá-las, concluí-las ou mudar as datas de uma vez"}">${esc0 ? "Terminar escolha" : "Escolher várias"}</button>` : ""}</span></div>`;
   const html = folha ? `${cabHTML}${tabsHTML}${blocosHTML}${filtrosHTML}${folhaHTML(itensFolha, { hoje, lim, filtrosTxt: filtrosFolhaTxt(w, fFolha), filtros: fFolha, equipaFixa: !!w.equipa && w.equipa !== "_sem" })}` : `${cabHTML}${tabsHTML}
-    ${esc0 ? `<p class="banner sem-dica">Toque nas atividades para as marcar (de várias frações e listas). Em baixo escolha a data de início e a de fim e carregue em Iniciar ou Concluir. Iniciar usa a data de início; Concluir usa a data de fim e, nas que ainda não tinham começado, a de início. Mudar datas muda a previsão: começar num dia, adiar ou antecipar uns dias, ou acabar num dia.</p>` : ""}
+    ${esc0 ? `<p class="banner sem-dica">Toque nas atividades para as marcar (de várias frações e listas) e escolha em baixo o que fazer. <b>Iniciar</b> e <b>Concluir</b> registam o que já aconteceu em obra e perguntam o dia. <b>Mudar datas previstas</b> muda só o planeamento: começar num dia, adiar ou antecipar uns dias, ou acabar num dia. Antes de gravar há sempre uma confirmação.</p>` : ""}
     <div class="kpis kpis3">
       <button class="kpi k-curso ${w.ver === "curso" ? "sel" : ""}" data-sver="curso" aria-pressed="${w.ver === "curso"}" title="Mostrar só as em curso"><b>${emCurso.length}</b><span>Em curso, ${acabar} acabam esta semana</span></button>
       <button class="kpi k-ok ${w.ver === "comecar" ? "sel" : ""}" data-sver="comecar" aria-pressed="${w.ver === "comecar"}" title="Mostrar só as para começar"><b>${comecar.length}</b><span>Para começar até ${fd(lim)}</span></button>
@@ -122,12 +120,9 @@ export function semanaView() {
       document.querySelectorAll("[data-srow]").forEach((row) => (row.onclick = (e) => { e.preventDefault(); const id = row.dataset.srow; sel.has(id) ? sel.delete(id) : sel.add(id); render(); }));
       document.querySelectorAll("[data-sall]").forEach((b) => (b.onclick = () => { const ids = listas[b.dataset.sall] || []; const todas = ids.every((id) => sel.has(id)); ids.forEach((id) => (todas ? sel.delete(id) : sel.add(id))); render(); }));
       if (esc0) {
-        const di = $("#semIniD"), df = $("#semFimD");
-        di.onchange = () => { ui.semIni = di.value; if (di.value && df.value && di.value > df.value) { df.value = di.value; ui.semFim = di.value; } };
-        df.onchange = () => { ui.semFim = df.value; };
         const lp = $("#semLimpa"); if (lp) lp.onclick = () => { sel.clear(); render(); };
-        $("#semIniB").onclick = async () => { if (await iniciarVarias([...sel], di.value)) { sel.clear(); render(); } };
-        $("#semConcB").onclick = async () => { if (await concluirVarias([...sel], df.value, di.value)) { sel.clear(); render(); } };
+        $("#semIniB").onclick = async () => { if (await iniciarVarias([...sel], ui.semIni || hoje, { pedir: true })) { sel.clear(); render(); } };
+        $("#semConcB").onclick = async () => { if (await concluirVarias([...sel], ui.semFim || hoje, ui.semIni || ui.semFim || hoje, { pedir: true })) { sel.clear(); render(); } };
         $("#semDatasB").onclick = async () => { if (await mudarDatasVarias([...sel])) { sel.clear(); render(); } };
       }
       document.querySelectorAll("[data-q]").forEach((b) => (b.onclick = async () => {

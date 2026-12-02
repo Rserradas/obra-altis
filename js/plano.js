@@ -334,50 +334,83 @@ export const pctEdHTML = (a) => `<label class="pct-ed" title="Percentagem feita 
 /** Pede confirmação e conclui a atividade hoje (com os avisos das seguintes). */
 /* ---- Várias de uma vez (Trabalhos, Concluir ou atribuir várias). As seguintes acertam-se sozinhas pela sequência. */
 export const listaNomes = (xs, max = 6) => `<ul class="dlg-l">${xs.slice(0, max).map((a) => `<li>${esc(nomeAtiv(a))} em ${esc(a.unidade)}</li>`).join("")}${xs.length > max ? `<li class="note">e mais ${xs.length - max}</li>` : ""}</ul>`;
-export async function concluirVarias(ids, v, ini) {
-  if (!dataCompleta(v)) { toast("Escolha uma data completa.", { anular: false }); return false; }
-  if (v > S.hoje) { toast("A data de conclusão não pode ser no futuro.", { anular: false }); return false; }
-  if (ini && !dataCompleta(ini)) { toast("Escolha uma data de início completa.", { anular: false }); return false; }
-  if (ini && ini > v) { toast("A data de início não pode ser depois da data de fim.", { anular: false }); return false; }
+export async function concluirVarias(ids, v, ini, { pedir = false } = {}) {
+  if (!pedir) {
+    if (!dataCompleta(v)) { toast("Escolha uma data completa.", { anular: false }); return false; }
+    if (v > S.hoje) { toast("A data de conclusão não pode ser no futuro.", { anular: false }); return false; }
+    if (ini && !dataCompleta(ini)) { toast("Escolha uma data de início completa.", { anular: false }); return false; }
+    if (ini && ini > v) { toast("A data de início não pode ser depois da data de fim.", { anular: false }); return false; }
+  } else { v = v || S.hoje; ini = ini || v; }
   const todas = ids.map((id) => S.acts[id]).filter(Boolean);
   const ja = todas.filter((a) => S.res.get(a.id).estado === "concluida");
-  const depois = todas.filter((a) => S.res.get(a.id).estado !== "concluida" && a.realInicio && a.realInicio > v);
-  const alvo = todas.filter((a) => !ja.includes(a) && !depois.includes(a));
+  // ao pedir a data no diálogo, as que começaram depois dela são vistas depois de a escolher
+  let depois = pedir ? [] : todas.filter((a) => S.res.get(a.id).estado !== "concluida" && a.realInicio && a.realInicio > v);
+  let alvo = todas.filter((a) => !ja.includes(a) && !depois.includes(a));
   if (!alvo.length) { toast(ja.length ? "As atividades escolhidas já estão concluídas." : "Nenhuma pode ser concluída nessa data: começaram depois dela.", { anular: false }); return false; }
   const baixas = alvo.filter((a) => Math.round(pctEfetiva(a)) < 90);
-  const k = await perguntar({
-    titulo: `Concluir ${alvo.length} atividade${alvo.length === 1 ? "" : "s"}?`,
-    texto: `<p>Ficam concluídas a <b>${fd(v, true)}</b>, com 100%:</p>${listaNomes(alvo)}
-      ${ini && alvo.some((a) => !a.realInicio) ? `<p>${(() => { const n = alvo.filter((a) => !a.realInicio).length; return n === alvo.length ? "Início real" : `Início real das ${n} que ainda não tinham começado`; })()}: <b>${fd(ini, true)}</b>.${alvo.some((a) => a.realInicio) ? " As outras mantêm o início que já tinham." : ""}</p>` : ""}
+  const concluirAvisos = () => `
       ${baixas.length ? `<div class="dlg-av">Atenção: ${baixas.length} ${baixas.length === 1 ? "está registada" : "estão registadas"} com menos de 90%.</div>` : ""}
       ${(() => { const n = alvo.filter((a) => pendDe(a.unidade, a.id).some(pendAberto)).length; return n ? `<div class="dlg-av">${n} ${n === 1 ? "tem" : "têm"} pendentes por resolver. Os pendentes continuam abertos.</div>` : ""; })()}
       ${ja.length ? `<p class="note">${ja.length} já ${ja.length === 1 ? "estava concluída e fica" : "estavam concluídas e ficam"} como ${ja.length === 1 ? "estava" : "estavam"}.</p>` : ""}
       ${depois.length ? `<p class="note">${depois.length} ${depois.length === 1 ? "começou" : "começaram"} depois de ${fd(v)} e não ${depois.length === 1 ? "é concluída" : "são concluídas"}.</p>` : ""}
-      <p class="note">As atividades seguintes acertam-se sozinhas. Se se enganar, carregue em Anular na mensagem que aparece a seguir.</p>`,
+      <p class="note">As atividades seguintes acertam-se sozinhas. Se se enganar, carregue em Anular na mensagem que aparece a seguir.</p>`;
+  const k = await perguntar({
+    titulo: `Concluir ${alvo.length} atividade${alvo.length === 1 ? "" : "s"}?`,
+    texto: pedir ? `${campoData("dlgFimR", "Acabaram em obra a", v, "")}
+      ${alvo.some((a) => !a.realInicio) ? campoData("dlgIniR", alvo.every((a) => !a.realInicio) ? "Começaram a" : `Começaram a (as ${alvo.filter((a) => !a.realInicio).length} que ainda não tinham início)`, ini, "") : ""}
+      <p class="note" style="margin-top:4px">Regista que já estão feitas (fim real, 100%). Para mudar só o planeamento, use Mudar datas previstas.</p>
+      <p>Ficam concluídas:</p>${listaNomes(alvo)}` + concluirAvisos() : `<p>Ficam concluídas a <b>${fd(v, true)}</b>, com 100%:</p>${listaNomes(alvo)}
+      ${ini && alvo.some((a) => !a.realInicio) ? `<p>${(() => { const n = alvo.filter((a) => !a.realInicio).length; return n === alvo.length ? "Início real" : `Início real das ${n} que ainda não tinham começado`; })()}: <b>${fd(ini, true)}</b>.${alvo.some((a) => a.realInicio) ? " As outras mantêm o início que já tinham." : ""}</p>` : ""}
+      ` + concluirAvisos(),
     opcoes: [{ k: "sim", l: `Sim, concluir ${alvo.length}`, estilo: "ok" }, { k: "nao", l: "Cancelar" }],
+    aoEscolher: pedir ? (kk, dlg) => {
+      if (kk !== "sim") return true;
+      const f = dlg.querySelector("#dlgFimR").value, iEl = dlg.querySelector("#dlgIniR"), i = iEl ? iEl.value : f;
+      if (!dataCompleta(f)) { toast("Escolha o dia em que acabaram.", { anular: false }); return false; }
+      if (f > S.hoje) { toast("O fim real não pode ser no futuro. Para mudar o planeamento, use Mudar datas previstas.", { anular: false }); return false; }
+      if (iEl && !dataCompleta(i)) { toast("Escolha o dia em que começaram.", { anular: false }); return false; }
+      if (iEl && i > f) { toast("O início não pode ser depois do fim.", { anular: false }); return false; }
+      v = f; ini = i; return true;
+    } : undefined,
   });
   if (k !== "sim") return false;
+  if (pedir) {
+    ui.semFim = v; ui.semIni = ini;
+    depois = alvo.filter((a) => a.realInicio && a.realInicio > v);
+    alvo = alvo.filter((a) => !depois.includes(a));
+    if (!alvo.length) { toast(`Nenhuma concluída: começaram depois de ${fd(v)}.`, { anular: false }); return false; }
+  }
   const em = new Date().toISOString();
   const lista = alvo.map((a) => { const r = S.res.get(a.id); return { id: a.id, patch: { realInicio: a.realInicio || ini || (r.prevIni && r.prevIni <= v ? r.prevIni : v), realFim: v, concluido: true, pctEmp: 100, empEm: em } }; });
   await store.updateMuitas(lista, { tipo: "conclusao", texto: `${alvo.length} atividades concluídas a ${fd(v)}: ${alvo.slice(0, 3).map((a) => nomeAtiv(a) + " em " + a.unidade).join(", ")}${alvo.length > 3 ? "..." : ""}` });
   toast(`${alvo.length} atividade${alvo.length === 1 ? "" : "s"} concluída${alvo.length === 1 ? "" : "s"} a ${fd(v)}`);
   return true;
 }
-export async function iniciarVarias(ids, v) {
-  if (!dataCompleta(v)) { toast("Escolha uma data completa.", { anular: false }); return false; }
-  if (v > S.hoje) { toast("A data de início real não pode ser no futuro.", { anular: false }); return false; }
+/** Campo de data dentro de um diálogo (datas reais: não podem ser no futuro). */
+const campoData = (id, rot, v, nota) => `<label class="dlg-dt"><span>${rot}</span><input class="inp" type="date" id="${id}" value="${v}" max="${S.hoje}"></label>${nota ? `<p class="note" style="margin-top:4px">${nota}</p>` : ""}`;
+export async function iniciarVarias(ids, v, { pedir = false } = {}) {
+  if (!pedir && !dataCompleta(v)) { toast("Escolha uma data completa.", { anular: false }); return false; }
+  if (!pedir && v > S.hoje) { toast("A data de início real não pode ser no futuro.", { anular: false }); return false; }
   const todas = ids.map((id) => S.acts[id]).filter(Boolean);
   const alvo = todas.filter((a) => { const e = S.res.get(a.id).estado; return e === "por_iniciar" || e === "bloqueada"; });
   if (!alvo.length) { toast("As atividades escolhidas já estão iniciadas ou concluídas.", { anular: false }); return false; }
   const bloq = alvo.filter((a) => S.res.get(a.id).estado === "bloqueada");
   const k = await perguntar({
     titulo: `Iniciar ${alvo.length} atividade${alvo.length === 1 ? "" : "s"}?`,
-    texto: `<p>Ficam iniciadas a <b>${fd(v, true)}</b>:</p>${listaNomes(alvo)}
+    texto: `${pedir ? `${campoData("dlgIniR", "Começaram em obra a", v || S.hoje, "Regista que já arrancaram, nesse dia (início real). Para mudar só o planeamento, use Mudar datas previstas.")}<p>Ficam iniciadas:</p>` : `<p>Ficam iniciadas a <b>${fd(v, true)}</b>:</p>`}${listaNomes(alvo)}
       ${bloq.length ? `<div class="dlg-av">Atenção: ${bloq.length} ainda ${bloq.length === 1 ? "está" : "estão"} à espera de outras atividades por concluir.</div>` : ""}
       ${todas.length > alvo.length ? `<p class="note">${todas.length - alvo.length} já ${todas.length - alvo.length === 1 ? "estava iniciada ou concluída e fica" : "estavam iniciadas ou concluídas e ficam"} como ${todas.length - alvo.length === 1 ? "estava" : "estavam"}.</p>` : ""}`,
     opcoes: [{ k: "sim", l: `Sim, iniciar ${alvo.length}`, estilo: "pri" }, { k: "nao", l: "Cancelar" }],
+    aoEscolher: pedir ? (kk, dlg) => {
+      if (kk !== "sim") return true;
+      const d = dlg.querySelector("#dlgIniR").value;
+      if (!dataCompleta(d)) { toast("Escolha o dia em que começaram.", { anular: false }); return false; }
+      if (d > S.hoje) { toast("O início real não pode ser no futuro. Para mudar o planeamento, use Mudar datas previstas.", { anular: false }); return false; }
+      v = d; return true;
+    } : undefined,
   });
   if (k !== "sim") return false;
+  if (pedir) ui.semIni = v;
   const em = new Date().toISOString();
   await store.updateMuitas(alvo.map((a) => ({ id: a.id, patch: { realInicio: v, pctEmp: Math.max(Number(a.pctEmp) || 0, 5), empEm: em } })), { tipo: "inicio", texto: `${alvo.length} atividades iniciadas a ${fd(v)}` });
   toast(`${alvo.length} atividade${alvo.length === 1 ? "" : "s"} iniciada${alvo.length === 1 ? "" : "s"} a ${fd(v)}`);
@@ -473,8 +506,8 @@ function dialogoDatas(n, nCurso) {
     const hoje = S.hoje, ult = ui.mdUlt || { modo: nCurso === n ? "mover" : "ini", ini: hoje, dias: 7, fim: addDays(hoje, 7) };
     const op = (k, tit, corpo, nota) => `<label class="md-op ${ult.modo === k ? "on" : ""}"><input type="radio" name="mdm" value="${k}" ${ult.modo === k ? "checked" : ""}><span class="md-c"><b>${tit}</b>${corpo}<small class="note">${nota}</small></span></label>`;
     document.body.insertAdjacentHTML("beforeend", `<div class="scrim dlg-s" data-dw="dlg"></div>
-      <div class="dlg md-dlg" data-dw="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">Mudar as datas de ${n} atividade${n === 1 ? "" : "s"}</h2>
-      <div class="dlg-t"><p class="note" style="margin-top:0">Escolha como. Antes de gravar mostro o que muda em cada uma.${nCurso ? ` ${nCurso === n ? (n === 1 ? "Já está em curso" : "Estão todas em curso") : `${nCurso === 1 ? "Uma já está" : nCurso + " já estão"} em curso`}: nessas só o fim pode mudar.` : ""}</p>
+      <div class="dlg md-dlg" data-dw="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">Mudar as datas previstas de ${n} atividade${n === 1 ? "" : "s"}</h2>
+      <div class="dlg-t"><p class="note" style="margin-top:0">Muda o planeamento, não regista o que já aconteceu em obra. Escolha como; antes de gravar mostro o que muda em cada uma.${nCurso ? ` ${nCurso === n ? (n === 1 ? "Já está em curso" : "Estão todas em curso") : `${nCurso === 1 ? "Uma já está" : nCurso + " já estão"} em curso`}: nessas só o fim pode mudar.` : ""}</p>
         <div class="md-ops">
           ${op("ini", "Começar a", `<input class="inp" type="date" id="mdIni" value="${ult.ini}">`, "As que ainda não começaram passam a começar nesse dia, com o mesmo prazo. As em curso ficam como estão.")}
           ${op("mover", "Adiar ou antecipar", `<span class="md-n"><input class="inp num" type="number" id="mdDias" value="${ult.dias}" step="1" inputmode="numeric"> dias</span>`, "Todas andam esse número de dias (com menos à frente, antecipa). As que não começaram mudam o início e o fim; as em curso só o fim.")}
@@ -759,7 +792,7 @@ export function bindDateInputs(root) {
 
 /** Grava uma data editada no plano. Traduz a data escolhida no campo certo conforme o estado da atividade. */
 /** Caixa de diálogo própria (não bloqueia o navegador). Devolve a chave da opção escolhida, ou null. */
-export function perguntar({ titulo, texto, opcoes }) {
+export function perguntar({ titulo, texto, opcoes, aoEscolher }) {
   return new Promise((resolve) => {
     document.querySelectorAll('[data-dw="dlg"]').forEach((e) => e.remove());
     document.body.insertAdjacentHTML("beforeend", `<div class="scrim dlg-s" data-dw="dlg"></div>
@@ -768,7 +801,8 @@ export function perguntar({ titulo, texto, opcoes }) {
     const fim = (k) => { document.querySelectorAll('[data-dw="dlg"]').forEach((e) => e.remove()); document.removeEventListener("keydown", esc_); resolve(k); };
     const esc_ = (e) => { if (e.key === "Escape") { e.stopPropagation(); fim(null); } };
     document.addEventListener("keydown", esc_);
-    document.querySelectorAll("[data-dlg]").forEach((b) => (b.onclick = () => fim(b.dataset.dlg)));
+    // aoEscolher(k, dlg): lê os campos do diálogo antes de fechar; se devolver false, o diálogo fica aberto
+    document.querySelectorAll("[data-dlg]").forEach((b) => (b.onclick = () => { if (aoEscolher && aoEscolher(b.dataset.dlg, document.querySelector('.dlg[data-dw="dlg"]')) === false) return; fim(b.dataset.dlg); }));
     document.querySelector(".dlg-s").onclick = () => fim(null);
     const p = document.querySelector('.dlg [data-dlg]'); if (p) p.focus();
   });
