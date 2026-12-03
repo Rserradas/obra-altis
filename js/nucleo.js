@@ -99,9 +99,16 @@ export async function abrirAjuda() {
     texto: `<p>Em cada ecrã, o botão <b>?</b> ao lado do título explica para que serve esse ecrã.</p>
       <p>O guia rápido mostra, em poucos passos, o essencial para o seu perfil.</p>
       <p class="note" id="ajVer">Está a usar a versão <b>${esc(VERSAO)}</b>.${versaoNova ? ` Já existe a versão ${esc(versaoNova)}.` : ""}</p>`,
-    opcoes: [{ k: "guia", l: "Ver o guia rápido", estilo: "pri" }, { k: "ver", l: versaoNova ? "Atualizar agora" : "Procurar atualização" }, { k: "nao", l: "Fechar" }],
+    opcoes: [{ k: "guia", l: "Ver o guia rápido", estilo: "pri" }, { k: "ver", l: versaoNova ? "Atualizar agora" : "Procurar atualização" }, { k: "senha", l: "Mudar a minha palavra-passe" }, { k: "nao", l: "Fechar" }],
   });
   if (k === "guia") abrirGuia(true);
+  else if (k === "senha") {
+    const em = store.user && store.user.email;
+    const r = await perguntar({ titulo: "Mudar a minha palavra-passe", texto: `<p>Enviamos para <b>${esc(em || "")}</b> um email com uma ligação para escolher uma palavra-passe nova.</p><p class="note">Até a mudar, a atual continua a funcionar. Se não encontrar o email, procure no correio não desejado.</p>`, opcoes: [{ k: "sim", l: "Enviar email", estilo: "pri" }, { k: "nao", l: "Cancelar" }] });
+    if (r !== "sim") return;
+    try { await store.resetSenha(em); toast(store.modo === "demo" ? "Na demonstração não se enviam emails." : `Email enviado para ${em}`, { anular: false }); }
+    catch (e) { toast("Não foi possível enviar o email. Verifique a ligação à internet.", { anular: false }); }
+  }
   else if (k === "ver") {
     if (versaoNova) return atualizarApp();
     const v = await verificarVersao();

@@ -1884,6 +1884,11 @@ details.fs-d[open] > summary::before { transform: rotate(90deg); }
   .fs-d1 b { font-size: 10.5pt; font-weight: 800; color: #000; }
   .fs-d1 small, .fs-eq { font-size: 7.5pt; color: #444; }
 }
+/* acessos: editar, nova palavra-passe, tirar acesso */
+.us-b { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.us-ed { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px 12px; align-items: end; background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+.us-ed .us-n, .us-ed .row { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 640px) { .us-ed { grid-template-columns: minmax(0, 1fr); } }
 /* mudar as datas de várias (Minha semana) */
 .md-dlg { max-width: 560px; }
 .md-ops { display: flex; flex-direction: column; gap: 8px; }

@@ -317,7 +317,7 @@ export function equipaView() {
   const html = `
     ${defTabs("equipa")}
     <h1>Acessos</h1>
-    <p>Cada pessoa entra com o seu email e palavra-passe. O perfil define o que pode fazer: o <b>empreiteiro</b> inicia, conclui e reporta atrasos; o <b>fiscal</b> regista vistorias e fotografias; o <b>dono de obra</b> vê tudo e define a sequência; o <b>administrador</b> tem os mesmos direitos do dono de obra e escolhe como quer ver a aplicação (como dono, empreiteiro ou fiscal), para confirmar o que cada um vê.</p>
+    <p>Cada pessoa entra com o seu email e palavra-passe. Em cada pessoa pode mudar o nome e o perfil (Editar), enviar-lhe um email para definir uma palavra-passe nova, ou tirar-lhe o acesso. O perfil define o que pode fazer: o <b>empreiteiro</b> inicia, conclui e reporta atrasos; o <b>fiscal</b> regista vistorias e fotografias; o <b>dono de obra</b> vê tudo e define a sequência; o <b>administrador</b> tem os mesmos direitos do dono de obra e escolhe como quer ver a aplicação (como dono, empreiteiro ou fiscal), para confirmar o que cada um vê.</p>
     <section class="card"><h2>Pessoas com acesso</h2><div class="list" id="ulist"><div class="note">A carregar...</div></div></section>
     <section class="card"><h2>Adicionar pessoa</h2>
       ${demo ? `<div class="banner warn">Na demonstração não se criam contas reais. Na versão instalada, isto cria a conta e o perfil de uma vez.</div>` : ""}
@@ -333,9 +333,57 @@ export function equipaView() {
   return {
     html, bind: async () => {
       const el = $("#ulist");
-      const draw = async () => {
-        const us = await store.listUsers();
-        el.innerHTML = us.length ? us.map((u) => `<div class="li"><span class="li-t">${esc(u.nome)}</span><span class="role">${PAPEL[u.papel] || u.papel}</span><span class="li-s mono">${esc(u.email)}</span></div>`).join("") : `<div class="empty">Ainda ninguém. Adicione o empreiteiro e o fiscal.</div>`;
+      const eu = (store.user.email || "").toLowerCase();
+      const PERFIS = [["empreiteiro", "Empreiteiro"], ["fiscal", "Fiscal"], ["dono", "Dono de obra"], ["admin", "Administrador"]];
+      const gere = (p) => p === "dono" || p === "admin";
+      let lista = [], aEditar = null;
+      const linha = (u) => {
+        const meu = u.email.toLowerCase() === eu;
+        if (aEditar === u.email) return `<div class="li us-ed" data-ue="${esc(u.email)}">
+          <label class="f">Nome<input class="inp" id="ueNome" value="${esc(u.nome || "")}"></label>
+          <label class="f">Perfil<select class="inp" id="uePapel" ${meu ? "disabled" : ""}>${PERFIS.map(([k, l]) => `<option value="${k}" ${u.papel === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          <p class="note us-n">Email: <span class="mono">${esc(u.email)}</span>. O email não se muda: para outro email, tire o acesso e adicione a pessoa com o email novo.${meu ? " O seu próprio perfil não se muda aqui, para não ficar sem acesso às Definições." : ""}</p>
+          <div class="row"><button class="btn pri sm" data-uok>Guardar</button><button class="btn sm" data-uno>Cancelar</button></div></div>`;
+        return `<div class="li us-li"><span class="li-t">${esc(u.nome || u.email)}${meu ? ' <span class="note">(você)</span>' : ""}</span><span class="role">${PAPEL[u.papel] || u.papel}</span><span class="li-s mono">${esc(u.email)}</span>
+          <span class="us-b"><button class="btn sm" data-uedit="${esc(u.email)}">Editar</button><button class="btn sm" data-usenha="${esc(u.email)}" title="Envia a esta pessoa um email para definir uma palavra-passe nova">Nova palavra-passe</button>${meu ? "" : `<button class="btn sm warn" data-utira="${esc(u.email)}">Tirar acesso</button>`}</span></div>`;
+      };
+      const draw = async (recarregar = true) => {
+        if (recarregar) lista = (await store.listUsers()).slice().sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email, "pt"));
+        el.innerHTML = lista.length ? lista.map(linha).join("") : `<div class="empty">Ainda ninguém. Adicione o empreiteiro e o fiscal.</div>`;
+        el.querySelectorAll("[data-uedit]").forEach((b) => (b.onclick = () => { aEditar = b.dataset.uedit; draw(false); const i = $("#ueNome"); if (i) i.focus(); }));
+        const ed = el.querySelector("[data-ue]");
+        if (ed) {
+          const u = lista.find((x) => x.email === ed.dataset.ue);
+          const guarda = async () => {
+            const nome = $("#ueNome").value.trim(), papel = $("#uePapel").value;
+            if (!nome) return toast("Escreva o nome.", { anular: false });
+            if (gere(u.papel) && !gere(papel) && lista.filter((x) => gere(x.papel)).length <= 1) return toast("Tem de ficar pelo menos um dono de obra ou administrador.", { anular: false });
+            if (nome === u.nome && papel === u.papel) { aEditar = null; return draw(false); }
+            try {
+              await store.updateUser(u.email, { nome, papel });
+              aEditar = null; await draw();
+              toast(papel !== u.papel ? `${nome} passou a ${PAPEL[papel]}` : `Nome mudado para ${nome}`, { anular: false });
+            } catch (err) { toast("Não foi possível guardar: " + erroSimples(err), { anular: false }); }
+          };
+          ed.querySelector("[data-uok]").onclick = guarda;
+          ed.querySelector("[data-uno]").onclick = () => { aEditar = null; draw(false); };
+          $("#ueNome").onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); guarda(); } else if (ev.key === "Escape") { aEditar = null; draw(false); } };
+        }
+        el.querySelectorAll("[data-usenha]").forEach((b) => (b.onclick = async () => {
+          const u = lista.find((x) => x.email === b.dataset.usenha);
+          const k = await perguntar({ titulo: "Nova palavra-passe", texto: `<p>Enviar a <b>${esc(u.nome || u.email)}</b> (${esc(u.email)}) um email para definir uma palavra-passe nova?</p><p class="note">A pessoa recebe uma ligação e escolhe ela própria a palavra-passe. Por segurança, ninguém vê nem escolhe a palavra-passe de outra pessoa. Se não encontrar o email, deve procurar no correio não desejado.</p>`, opcoes: [{ k: "sim", l: "Enviar email", estilo: "pri" }, { k: "nao", l: "Cancelar" }] });
+          if (k !== "sim") return;
+          try { await store.resetSenha(u.email); toast(demo ? "Na demonstração não se enviam emails. Na versão instalada, a pessoa recebia o email." : `Email enviado para ${u.email}`, { anular: false }); }
+          catch (err) { toast("Não foi possível enviar: " + erroSimples(err), { anular: false }); }
+        }));
+        el.querySelectorAll("[data-utira]").forEach((b) => (b.onclick = async () => {
+          const u = lista.find((x) => x.email === b.dataset.utira);
+          if (gere(u.papel) && lista.filter((x) => gere(x.papel)).length <= 1) return toast("Tem de ficar pelo menos um dono de obra ou administrador.", { anular: false });
+          const k = await perguntar({ titulo: `Tirar o acesso a ${esc(u.nome || u.email)}?`, texto: `<p><b>${esc(u.nome || u.email)}</b> (${esc(u.email)}, ${esc(PAPEL[u.papel] || u.papel)}) deixa de conseguir entrar nesta obra. Se estiver com a aplicação aberta, perde o acesso logo que ela volte a ler os dados.</p><p class="note">O que essa pessoa registou (atividades, vistorias, fotografias, histórico) fica tudo como está. A conta de email continua a existir no Firebase; para a apagar de vez é na consola do Firebase, em Authentication. Para lhe voltar a dar acesso, basta adicioná-la outra vez com o mesmo email.</p>`, opcoes: [{ k: "sim", l: "Sim, tirar o acesso", estilo: "warn" }, { k: "nao", l: "Cancelar" }] });
+          if (k !== "sim") return;
+          try { await store.removeUser(u.email); await draw(); toast(`${u.nome || u.email} já não tem acesso`, { anular: false }); }
+          catch (err) { toast("Não foi possível: " + erroSimples(err), { anular: false }); }
+        }));
       };
       draw().catch(() => (el.innerHTML = `<div class="err">Não foi possível carregar.</div>`));
       $("#uf").onsubmit = async (e) => {

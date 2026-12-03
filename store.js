@@ -265,6 +265,12 @@ export class DemoStore extends Emitter {
     this.state.utilizadores = this.state.utilizadores.filter((u) => u.email !== email).concat([{ nome, email, papel }]);
     this._save();
   }
+  async updateUser(email, { nome, papel }) {
+    this.state.utilizadores = this.state.utilizadores.map((u) => (u.email === email ? { ...u, nome, papel } : u));
+    this._save();
+  }
+  async removeUser(email) { this.state.utilizadores = this.state.utilizadores.filter((u) => u.email !== email); this._save(); }
+  async resetSenha() {} // na demonstração não se enviam emails
   async reset() { try { localStorage.removeItem(this.KEY); } catch (e) {} this._load(); this.emit("data"); }
   async exportar() {
     const st = this.state;
@@ -577,6 +583,10 @@ export class CloudStore extends Emitter {
     }
     await fb.setDoc(fb.doc(this.db, "utilizadores", email), { nome, papel, criadoEm: nowISO() });
   }
+  /** Muda o nome e o perfil de quem tem acesso (o email é a chave e não muda). */
+  async updateUser(email, { nome, papel }) { await this.fb.updateDoc(this.fb.doc(this.db, "utilizadores", email), { nome, papel, alteradoEm: nowISO(), alteradoPor: this.user.email }); }
+  /** Tira o acesso: apaga o perfil. A conta de email continua no Firebase (só se apaga na consola) e pode voltar a ser adicionada. */
+  async removeUser(email) { await this.fb.deleteDoc(this.fb.doc(this.db, "utilizadores", email)); }
   /** Lê tudo o que está na base de dados (precisa de rede, para não sair uma cópia incompleta). */
   async exportar(onProgress) {
     if (!navigator.onLine) throw new Error("Sem rede: ligue-se à internet para fazer a cópia de segurança.");
