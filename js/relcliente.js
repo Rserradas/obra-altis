@@ -56,144 +56,160 @@ function fontes() {
   if (document.getElementById("rcFont")) return;
   const l = document.createElement("link");
   l.id = "rcFont"; l.rel = "stylesheet";
-  l.href = "https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap";
+  l.href = "https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap";
   document.head.appendChild(l);
 }
-/** Fachada desenhada (só linhas), para a capa. */
-const FACHADA = `<svg class="rc-fach" viewBox="0 0 400 520" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
-  <path d="M40 520V70h320v450M20 70h360M60 40h280v30"/>
-  ${Array.from({ length: 7 }, (_, i) => { const y = 110 + i * 58; return `<path d="M40 ${y + 40}h320"/><path d="M62 ${y}h66v40H62zM167 ${y}h66v40h-66zM272 ${y}h66v40h-66z"/><path d="M52 ${y + 40}v8h96v-8M157 ${y + 40}v8h96v-8M262 ${y + 40}v8h96v-8" stroke-opacity=".6"/>`; }).join("")}
-  <path d="M170 520v-46h60v46" /></svg>`;
+/** Imagens da brochura ALTIS Residences (renders), na pasta img/. */
+const IMG = { capa: "img/rc-edificio.jpg", zonas: "img/rc-piscina.jpg", fim: "img/rc-entrada.jpg" };
+const CONTACTOS = { tel: "992 00 92", email: "sales@altis-residences.com", site: "www.altis-residences.com" };
 
 const CSS = `
 /* VOICE: relatório de cliente de um empreendimento de luxo: calmo, arejado, sem jargão de obra.
-   IDEA: um dossier impresso da ALTIS Residences, folha A4 a folha A4.
-   PICTURE: capa azul-noite com o logótipo e uma fachada desenhada a traço; depois o avanço em grande.
-   COLOUR and TYPE: azul-noite #212832 do logótipo, branco e um areia #b39a6e em filetes; Montserrat nos títulos, Source Sans no texto.
-   LAYOUT: folhas brancas sobre o fundo da app; no papel, uma secção por página e a capa sem margens. */
+   IDEA: um caderno da ALTIS Residences, na linha da brochura: folha A4 a folha A4.
+   PICTURE: capa com o render do edifício por cima e o azul-noite por baixo; a piscina a abrir as zonas comuns.
+   COLOUR and TYPE: azul-noite #212830 e acobreado #d1883f da brochura, sobre branco; Montserrat (a letra da brochura), títulos em maiúsculas espaçadas.
+   LAYOUT: folhas brancas sobre o fundo da app; no papel, uma secção por página, capa e contracapa a cheio. */
 .rc-ops { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
 .rc-ops-l { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .rc-dias { display: flex; flex-wrap: wrap; gap: 6px; }
 .rc-dia { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; font-size: .9rem; }
 .rc-dia.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-weight: 600; }
 .rc-dia input { margin: 0; }
-.rc { --rc-n: #212832; --rc-ink: #1f2630; --rc-mut: #69707a; --rc-lin: #e4e1db; --rc-sand: #b39a6e; --rc-bg2: #f6f4f0;
-  display: flex; flex-direction: column; align-items: center; gap: 22px; color: var(--rc-ink); font-family: "Source Sans 3", "Source Sans Pro", system-ui, sans-serif; }
-.rc-pg { background: #fff; width: 100%; max-width: 800px; min-height: 1060px; padding: 44px 52px 48px; box-shadow: 0 2px 18px rgba(20, 28, 40, .12); position: relative; }
-.rc h1, .rc h2, .rc h3, .rc-big b, .rc-kpi b { font-family: Montserrat, Archivo, system-ui, sans-serif; color: var(--rc-n); }
-.rc-capa { background: var(--rc-n); color: #fff; display: grid; grid-template-rows: auto 1fr auto auto; padding: 64px 60px 52px; overflow: hidden; }
-.rc-capa .rc-logo { width: 230px; color: #fff; }
-.rc-capa .rc-logo svg { width: 100%; height: auto; display: block; }
-.rc-fach { position: absolute; right: -40px; bottom: -10px; width: 360px; color: #fff; opacity: .13; }
-.rc-capa-t { align-self: center; position: relative; }
-.rc-k { font-family: Montserrat, Archivo, sans-serif; font-weight: 500; font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: var(--rc-sand); margin: 0 0 18px; }
-.rc-capa h1 { color: #fff; font-weight: 300; font-size: 52px; line-height: 1.05; margin: 0; letter-spacing: .01em; }
-.rc-capa h1 b { font-weight: 600; display: block; }
-.rc-capa-s { font-size: 18px; color: rgba(255, 255, 255, .78); margin: 18px 0 0; }
-.rc-capa-p { position: relative; border-top: 1px solid rgba(179, 154, 110, .6); padding-top: 18px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 15px; color: rgba(255, 255, 255, .8); }
+.rc { --rc-n: #212830; --rc-ink: #1f2630; --rc-mut: #646b74; --rc-lin: #e3e1de; --rc-cu: #d1883f; --rc-bg2: #f3f2f0;
+  display: flex; flex-direction: column; align-items: center; gap: 22px; color: var(--rc-ink); font-family: Montserrat, "Source Sans 3", system-ui, sans-serif; }
+.rc-pg { background: #fff; width: 100%; max-width: 800px; min-height: 1060px; padding: 0 0 44px; box-shadow: 0 2px 18px rgba(20, 28, 40, .12); position: relative; overflow: hidden; }
+.rc-in { padding: 0 48px; }
+.rc-logo svg { width: 100%; height: auto; display: block; }
+.rc-cap { font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
+/* capa */
+.rc-capa { background: var(--rc-n); color: #fff; display: grid; grid-template-rows: minmax(0, 54%) 1fr; padding: 0; }
+.rc-capa-img { position: relative; overflow: hidden; }
+.rc-capa-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rc-capa-img::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--rc-cu); }
+.rc-capa-b { padding: 36px 48px 34px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; gap: 18px 24px; }
+.rc-capa-b .rc-logo { width: 170px; color: #fff; grid-column: 2; grid-row: 1; justify-self: end; }
+.rc-capa-t { grid-column: 1; grid-row: 1 / 3; }
+.rc-k { font-size: 12px; color: var(--rc-cu); margin: 0 0 14px; }
+.rc-capa h1 { color: #fff; font-weight: 300; font-size: 44px; line-height: 1.08; margin: 0; }
+.rc-capa h1 b { font-weight: 600; display: block; letter-spacing: .04em; }
+.rc-capa-s { font-size: 15px; font-style: italic; color: rgba(255, 255, 255, .78); margin: 12px 0 0; }
+.rc-capa-p { grid-column: 1 / -1; grid-row: 3; border-top: 1px solid rgba(209, 136, 63, .7); padding-top: 14px; display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; font-size: 13px; color: rgba(255, 255, 255, .78); }
 .rc-capa-p b { color: #fff; font-weight: 600; }
-.rc-capa-f { position: relative; margin-top: 10px; font-size: 13px; color: rgba(255, 255, 255, .55); letter-spacing: .04em; }
-.rc-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 14px; margin-bottom: 30px; border-bottom: 1px solid var(--rc-lin); font-size: 13px; color: var(--rc-mut); }
-.rc-top .rc-logo { width: 96px; color: var(--rc-n); }
-.rc-top .rc-logo svg { width: 100%; height: auto; display: block; }
-.rc h2 { font-size: 28px; font-weight: 500; line-height: 1.1; margin: 0 0 6px; }
-.rc h3 { font-size: 17px; font-weight: 600; margin: 26px 0 10px; }
-.rc-lead { color: var(--rc-mut); margin: 0 0 22px; font-size: 16px; max-width: 60ch; }
-.rc-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: stretch; margin: 8px 0 30px; }
-.rc-big { background: var(--rc-n); color: #fff; border-radius: 4px; padding: 24px 26px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
-.rc-big b { color: #fff; font-size: 76px; font-weight: 300; line-height: 1; }
-.rc-big b.rc-big-d { font-size: 46px; line-height: 1.05; text-wrap: balance; }
-.rc-big span:first-child { font-family: Montserrat, Archivo, sans-serif; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--rc-sand); }
-.rc-big span { color: rgba(255, 255, 255, .82); font-size: 16px; }
-.rc-bar { height: 8px; background: rgba(255, 255, 255, .18); border-radius: 4px; overflow: hidden; }
-.rc-bar i { display: block; height: 100%; background: var(--rc-sand); }
+/* faixa de título de cada secção */
+.rc-sec { background: var(--rc-n); color: #fff; padding: 26px 48px 22px; margin-bottom: 30px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; align-items: end; border-bottom: 3px solid var(--rc-cu); }
+.rc-sec h2 { color: #fff; margin: 0; font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
+.rc-sec p { margin: 0; grid-column: 1; font-size: 13.5px; font-style: italic; color: rgba(255, 255, 255, .75); }
+.rc-sec .rc-logo { width: 82px; color: #fff; grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.rc-banda { margin: -30px 0 28px; height: 250px; overflow: hidden; }
+.rc-banda img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rc h3 { font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--rc-n); margin: 28px 0 12px; }
+.rc-lead { color: var(--rc-mut); margin: 0 0 22px; font-size: 14.5px; max-width: 62ch; line-height: 1.55; }
+.rc-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: stretch; margin: 4px 0 26px; }
+.rc-big { background: var(--rc-bg2); border-left: 4px solid var(--rc-cu); padding: 22px 24px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.rc-big .rc-k { margin: 0; }
+.rc-big b { color: var(--rc-n); font-size: 40px; font-weight: 300; line-height: 1.05; text-wrap: balance; }
+.rc-big span.rc-d { color: var(--rc-mut); font-size: 14px; }
 .rc-kpis { display: grid; gap: 10px; }
-.rc-kpi { border: 1px solid var(--rc-lin); border-radius: 4px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
-.rc-kpi span { font-size: 13px; color: var(--rc-mut); }
-.rc-kpi b { font-size: 22px; font-weight: 500; line-height: 1.15; }
-.rc-kpi small { font-size: 13px; color: var(--rc-mut); }
-.rc-t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
-.rc-t th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--rc-mut); padding: 0 8px 8px 0; border-bottom: 1.5px solid var(--rc-n); }
+.rc-kpi { border: 1px solid var(--rc-lin); padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+.rc-kpi span { font-size: 12.5px; color: var(--rc-mut); }
+.rc-kpi b { font-size: 24px; font-weight: 500; line-height: 1.15; color: var(--rc-n); }
+.rc-kpi small { font-size: 12.5px; color: var(--rc-mut); }
+.rc-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.rc-t th { text-align: left; font-weight: 600; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--rc-mut); padding: 0 8px 8px 0; border-bottom: 1.5px solid var(--rc-n); }
 .rc-t th:last-child, .rc-t td:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
 .rc-t td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--rc-lin); vertical-align: middle; }
-.rc-t tr.rc-g td { text-align: left !important; padding-top: 18px; font-family: Montserrat, Archivo, sans-serif; font-weight: 600; font-size: 13px; color: var(--rc-n); border-bottom-color: var(--rc-sand); }
+.rc-t tr.rc-g td { text-align: left !important; padding-top: 18px; font-weight: 600; font-size: 12.5px; color: var(--rc-n); border-bottom-color: var(--rc-cu); }
 .rc-t tr { break-inside: avoid; }
 .rc-av { display: flex; align-items: center; gap: 10px; min-width: 150px; }
-.rc-av .rc-bar { flex: 1; height: 6px; background: var(--rc-bg2); }
-.rc-av .rc-bar i { background: var(--rc-n); }
+.rc-bar { height: 5px; background: var(--rc-bg2); border-radius: 3px; overflow: hidden; flex: 1; }
+.rc-bar i { display: block; height: 100%; background: var(--rc-cu); }
 .rc-av b { font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; font-weight: 600; }
-.rc-feitos { margin: 0; color: var(--rc-mut); font-size: 14.5px; line-height: 1.7; }
-.rc-nota { margin-top: 26px; font-size: 13px; color: var(--rc-mut); border-top: 1px solid var(--rc-lin); padding-top: 12px; }
-.rc-vist { break-inside: auto; }
-.rc-vist h3 { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--rc-sand); padding-bottom: 6px; }
-.rc-vist h3 small { font-family: "Source Sans 3", sans-serif; font-weight: 400; font-size: 13px; color: var(--rc-mut); }
+.rc-feitos { margin: 0; color: var(--rc-mut); font-size: 13.5px; line-height: 1.75; }
+.rc-nota { margin-top: 26px; font-size: 12px; color: var(--rc-mut); border-top: 1px solid var(--rc-lin); padding-top: 12px; font-style: italic; }
+.rc-vist h3 { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--rc-cu); padding-bottom: 6px; }
+.rc-vist h3 small { font-weight: 400; font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--rc-mut); }
 .rc-fotos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .rc-fotos.z { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .rc-fotos figure { margin: 0; break-inside: avoid; }
-.rc-fotos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; border-radius: 2px; background: var(--rc-bg2); }
-.rc-fotos figcaption { font-size: 13px; color: var(--rc-mut); margin-top: 5px; line-height: 1.3; }
-.rc-zona { border-top: 1.5px solid var(--rc-n); padding-top: 16px; margin-top: 28px; break-inside: auto; }
-.rc-zona:first-of-type { margin-top: 8px; }
+.rc-fotos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--rc-bg2); }
+.rc-fotos figcaption { font-size: 12px; color: var(--rc-mut); margin-top: 5px; line-height: 1.3; }
+.rc-zona { border-top: 1.5px solid var(--rc-n); padding-top: 16px; margin-top: 28px; }
+.rc-zona:first-of-type { margin-top: 4px; }
 .rc-zh { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
-.rc-zh h3 { margin: 0; font-size: 21px; font-weight: 500; }
-.rc-zh-n { display: flex; gap: 22px; text-align: right; }
-.rc-zh-n div { display: flex; flex-direction: column; }
-.rc-zh-n b { font-family: Montserrat, Archivo, sans-serif; font-size: 24px; font-weight: 500; color: var(--rc-n); line-height: 1.1; }
-.rc-zh-n span { font-size: 12.5px; color: var(--rc-mut); }
+.rc-zh h3 { margin: 0; }
+.rc-zh-n { display: flex; flex-direction: column; text-align: right; }
+.rc-zh-n b { font-size: 20px; font-weight: 500; color: var(--rc-n); line-height: 1.1; }
+.rc-zh-n span { font-size: 12px; color: var(--rc-mut); }
 .rc-vazio { color: var(--rc-mut); font-style: italic; }
+/* contracapa */
+.rc-fim { background: var(--rc-n); color: #fff; display: grid; grid-template-rows: minmax(0, 46%) 1fr; padding: 0; }
+.rc-fim-b { padding: 40px 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+.rc-fim-b .rc-logo { width: 190px; color: #fff; }
+.rc-fim-b h2 { color: #fff; margin: 8px 0 0; font-size: 26px; font-weight: 600; letter-spacing: .22em; }
+.rc-fim-b .rc-tag { margin: 0; font-style: italic; color: var(--rc-cu); font-size: 14px; letter-spacing: .06em; }
+.rc-fim-c { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; font-size: 13px; color: rgba(255, 255, 255, .85); border-top: 1px solid rgba(209, 136, 63, .7); padding-top: 14px; margin-top: 6px; }
+.rc-fim-n { font-size: 10.5px; color: rgba(255, 255, 255, .5); max-width: 60ch; margin: 8px 0 0; line-height: 1.5; }
 .rc-t tbody.rc-tb, .rc-junto { break-inside: avoid; }
-.rc h3, .rc-zh, .rc-t thead { break-after: avoid; }
+.rc h3, .rc-zh, .rc-t thead, .rc-sec, .rc-banda { break-after: avoid; }
 @media (max-width: 700px) {
-  .rc-pg { padding: 26px 18px 30px; min-height: 0; }
-  .rc-capa { padding: 34px 24px 28px; min-height: 560px; }
-  .rc-capa h1 { font-size: 36px; }
+  .rc-pg { min-height: 0; padding-bottom: 28px; }
+  .rc-in { padding: 0 18px; }
+  .rc-capa, .rc-fim { min-height: 640px; }
+  .rc-capa-b { padding: 24px 20px; grid-template-columns: minmax(0, 1fr); }
+  .rc-capa-b .rc-logo { grid-column: 1; grid-row: auto; justify-self: start; width: 130px; }
+  .rc-capa-t { grid-column: 1; grid-row: auto; }
+  .rc-capa h1 { font-size: 32px; }
+  .rc-sec { padding: 20px 18px 16px; }
+  .rc-sec h2 { font-size: 17px; }
+  .rc-banda { height: 170px; }
   .rc-hero { grid-template-columns: minmax(0, 1fr); }
-  .rc-big b { font-size: 60px; }
-  .rc-big b.rc-big-d { font-size: 36px; }
+  .rc-big b { font-size: 32px; }
   .rc-fotos.z { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .rc-av { min-width: 96px; }
-  .rc-t { font-size: 14px; }
+  .rc-av { min-width: 90px; }
+  .rc-fim-b { padding: 28px 20px; }
 }
 @page capa { size: A4; margin: 14mm 12mm 16mm; @bottom-right { content: none; } }
 @media print {
   .rc { display: block; gap: 0; }
-  .rc-pg { box-shadow: none; max-width: none; min-height: 0; padding: 0; break-before: page; }
+  .rc-pg { box-shadow: none; max-width: none; min-height: 0; padding: 0; break-before: page; overflow: visible; }
   .rc-pg:first-child { break-before: auto; }
-  /* a capa usa as mesmas margens das outras folhas (o Chrome mede a largura pela primeira) e estende-se até ao corte */
-  .rc-capa { page: capa; margin: -14mm -12mm -16mm; width: 210mm; height: 296.5mm; padding: 26mm 22mm 20mm; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rc-in { padding: 0; }
+  .rc-sec { margin: 0 0 26px; padding: 7mm 6mm 6mm; }
+  .rc-banda { margin: -26px 0 22px; height: 62mm; }
+  /* capa e contracapa: as mesmas margens das outras folhas (o Chrome mede a largura pela primeira e corta o que sai da margem), a ocupar a folha toda */
+  .rc-capa, .rc-fim { page: capa; margin: 0; width: auto; height: 266mm; break-after: page; overflow: hidden; }
   .rc-capa + .rc-pg { break-before: auto; }
-  .rc-big, .rc-bar, .rc-bar i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .rc-fach { width: 120mm; }
+  .rc-capa-b { padding: 12mm 16mm 12mm; }
+  .rc-pg, .rc-sec, .rc-big, .rc-bar, .rc-bar i, .rc-capa-img::after { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }`;
 
-function topo(u, hoje) {
-  return `<header class="rc-top"><span class="rc-logo">${LOGO_ALTIS}</span><span>${esc(tituloU(u))} · ${esc(dataLonga(hoje))}</span></header>`;
-}
+const secao = (titulo, sub) => `<header class="rc-sec"><h2>${esc(titulo)}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}<span class="rc-logo">${LOGO_ALTIS}</span></header>`;
 const avHTML = (p) => `<span class="rc-av"><span class="rc-bar"><i style="width:${p}%"></i></span><b>${p}%</b></span>`;
 function tabelaFalta(xs, curta) {
   if (!xs.length) return `<p class="rc-vazio">Não há trabalhos por concluir.</p>`;
   const linhas = (lista) => lista.map(({ a, r }) => `<tr><td>${esc(nomeAtiv(a))}</td><td>${avHTML(pctCliente(a, r))}</td><td>${r.provFim || r.fim ? esc(fd(r.provFim || r.fim, true)) : "a definir"}</td></tr>`).join("");
-  const corpo = curta ? linhas(xs.slice().sort((p, q) => String(p.r.provFim || "").localeCompare(String(q.r.provFim || ""))))
-    : null;
-  const grupos = curta ? `<tbody>${corpo}</tbody>` : porGrupo(xs).map((g) => `<tbody class="${g.xs.length <= 12 ? "rc-tb" : ""}"><tr class="rc-g"><td colspan="3">${esc(g.nome)}</td></tr>${linhas(g.xs)}</tbody>`).join("");
+  const grupos = curta ? `<tbody>${linhas(xs.slice().sort((p, q) => String(p.r.provFim || "").localeCompare(String(q.r.provFim || ""))))}</tbody>`
+    : porGrupo(xs).map((g) => `<tbody class="${g.xs.length <= 12 ? "rc-tb" : ""}"><tr class="rc-g"><td colspan="3">${esc(g.nome)}</td></tr>${linhas(g.xs)}</tbody>`).join("");
   return `<table class="rc-t"><thead><tr><th>Trabalho</th><th>Avanço</th><th>Conclusão prevista</th></tr></thead>${grupos}</table>`;
 }
-const figura = (f) => { const a = S.acts[f.ativ]; return `<figure><img src="${esc(f.data)}" alt="${esc(a ? nomeAtiv(a) : "Fotografia da obra")}" loading="lazy"><figcaption>${esc(a ? nomeAtiv(a) : "")}</figcaption></figure>`; };
+const figura = (f) => { const a = S.acts[f.ativ]; return `<figure><img src="${esc(f.data)}" alt="${esc(a ? nomeAtiv(a) : "Fotografia da obra")}"><figcaption>${esc(a ? nomeAtiv(a) : "")}</figcaption></figure>`; };
 
-/** O documento todo (capa, apartamento, fotografias, zonas comuns). fotos: { dia: { ap: [...], zonas: { id: [...] } } } */
+/** O documento todo (capa, apartamento, fotografias, zonas comuns, contracapa). fotos: { dia: { ap: [...], zonas: { id: [...] } } } */
 export function relatorioClienteHTML(u, { dias, max, zonas, fotos }) {
   const hoje = S.hoje, R = resumoCliente(u), an = andarDe(u);
   const lim = (xs) => (max ? xs.slice(0, max) : xs);
-  const capa = `<section class="rc-pg rc-capa">${FACHADA}
-    <div class="rc-logo">${LOGO_ALTIS}</div>
-    <div class="rc-capa-t"><p class="rc-k">Relatório de acompanhamento da obra</p><h1>${u.tipo === "Loja" ? "Loja" : "Apartamento"}<b>${esc(u.id)}</b></h1><p class="rc-capa-s">${esc(an.l)}</p></div>
-    <div class="rc-capa-p"><span>Ponto de situação a <b>${esc(dataLonga(hoje))}</b></span>${R.fim ? `<span>Conclusão prevista <b>${esc(mesAno(R.fim))}</b></span>` : ""}</div>
-    <div class="rc-capa-f">ALTIS Residences · ${LOCAL}</div></section>`;
-  const sit = `<section class="rc-pg">${topo(u, hoje)}
-    <h2>O seu ${u.tipo === "Loja" ? "espaço" : "apartamento"}</h2>
-    <p class="rc-lead">Ponto de situação dos trabalhos de acabamento no seu ${u.tipo === "Loja" ? "espaço" : "apartamento"}, ${esc(ondeU(u))}.</p>
+  const casa = u.tipo === "Loja" ? "espaço" : "apartamento";
+  const capa = `<section class="rc-pg rc-capa">
+    <div class="rc-capa-img"><img src="${IMG.capa}" alt="ALTIS Residences, o edifício"></div>
+    <div class="rc-capa-b">
+      <div class="rc-capa-t"><p class="rc-k rc-cap">Relatório de acompanhamento da obra</p><h1>${u.tipo === "Loja" ? "Loja" : "Apartamento"}<b>${esc(u.id)}</b></h1><p class="rc-capa-s">${esc(an.l)}</p></div>
+      <div class="rc-logo">${LOGO_ALTIS}</div>
+      <div class="rc-capa-p"><span>Ponto de situação a <b>${esc(dataLonga(hoje))}</b></span>${R.fim ? `<span>Conclusão prevista <b>${esc(mesAno(R.fim))}</b></span>` : ""}<span>${LOCAL}</span></div>
+    </div></section>`;
+  const sit = `<section class="rc-pg">${secao(`O seu ${casa}`, `Trabalhos de acabamento · ${tituloU(u)}`)}<div class="rc-in">
+    <p class="rc-lead">Ponto de situação dos trabalhos de acabamento no seu ${casa}, ${esc(ondeU(u))}, a ${esc(dataLonga(hoje))}.</p>
     <div class="rc-hero">
-      <div class="rc-big"><span>Conclusão prevista</span><b class="rc-big-d">${R.fim ? esc(mesAno(R.fim)) : "Concluído"}</b>${R.fim ? `<span>${esc(dataLonga(R.fim))}</span>` : ""}</div>
+      <div class="rc-big"><span class="rc-k rc-cap">Conclusão prevista</span><b>${R.fim ? esc(mesAno(R.fim)) : "Concluído"}</b>${R.fim ? `<span class="rc-d">${esc(dataLonga(R.fim))}</span>` : ""}</div>
       <div class="rc-kpis">
         <div class="rc-kpi"><span>Trabalhos de acabamento por concluir</span><b>${R.falta.length}</b>${R.emCurso ? `<small>${pl(R.emCurso, "já em curso", "já em curso")}</small>` : ""}</div>
         <div class="rc-kpi"><span>Trabalhos de acabamento concluídos</span><b>${R.feitos.length}</b></div>
@@ -201,25 +217,28 @@ export function relatorioClienteHTML(u, { dias, max, zonas, fotos }) {
     </div>
     <h3>Trabalhos por concluir</h3>${tabelaFalta(R.falta, false)}
     ${R.feitos.length ? `<h3>Já concluídos</h3><p class="rc-feitos">${R.feitos.map(({ a }) => esc(nomeAtiv(a))).join(" · ")}</p>` : ""}
-    <p class="rc-nota">As datas indicadas são previsões à data deste relatório e podem ajustar-se com o avanço da obra. O avanço de cada trabalho é o último registado em obra.</p></section>`;
+    <p class="rc-nota">As datas indicadas são previsões à data deste relatório e podem ajustar-se com o avanço da obra. O avanço de cada trabalho é o último registado em obra.</p></div></section>`;
   const diasAp = dias.filter((d) => fotos[d] && fotos[d].ap.length);
-  const fotosAp = `<section class="rc-pg">${topo(u, hoje)}
-    <h2>Fotografias do ${u.tipo === "Loja" ? "espaço" : "apartamento"}</h2>
-    <p class="rc-lead">Registos fotográficos feitos nas vistorias à obra, da mais recente para a mais antiga.</p>
-    ${diasAp.length ? diasAp.map((d) => { const fs = fotos[d].ap; return `<div class="rc-vist ${Math.min(fs.length, max || fs.length) <= 4 ? "rc-junto" : ""}"><h3>Vistoria de ${esc(dataLonga(d))}<small>${pl(Math.min(fs.length, max || fs.length), "fotografia", "fotografias")}</small></h3><div class="rc-fotos">${lim(fs).map(figura).join("")}</div></div>`; }).join("")
-      : `<p class="rc-vazio">Não há fotografias ${dias.length ? "nas vistorias escolhidas" : "escolhidas"}.</p>`}</section>`;
+  const fotosAp = `<section class="rc-pg">${secao(`Fotografias do ${casa}`, "Registos das vistorias à obra, da mais recente para a mais antiga")}<div class="rc-in">
+    ${diasAp.length ? diasAp.map((d) => { const fs = fotos[d].ap, n = Math.min(fs.length, max || fs.length); return `<div class="rc-vist ${n <= 4 ? "rc-junto" : ""}"><h3>Vistoria de ${esc(dataLonga(d))}<small>${pl(n, "fotografia", "fotografias")}</small></h3><div class="rc-fotos">${lim(fs).map(figura).join("")}</div></div>`; }).join("")
+      : `<p class="rc-vazio">Não há fotografias ${dias.length ? "nas vistorias escolhidas" : "escolhidas"}.</p>`}</div></section>`;
   const zs = zonas ? zonasDe(u) : [];
-  const zonasHTML = zs.length ? `<section class="rc-pg">${topo(u, hoje)}
-    <h2>Zonas comuns e exteriores</h2>
-    <p class="rc-lead">As partes do edifício que também vai usar: ${esc(zs.map(nomeZona).join(", ").replace(/, ([^,]*)$/, " e $1"))}.</p>
+  const zonasHTML = zs.length ? `<section class="rc-pg">${secao("Zonas comuns e exteriores", "As partes do edifício que também vai usar")}
+    <div class="rc-banda"><img src="${IMG.zonas}" alt="ALTIS Residences, a piscina e os espaços verdes"></div><div class="rc-in">
+    <p class="rc-lead">${esc(zs.map(nomeZona).join(", ").replace(/, ([^,]*)$/, " e $1"))}: o que falta concluir e quando.</p>
     ${zs.map((z) => {
       const Z = resumoCliente(z);
       const fz = dias.flatMap((d) => (fotos[d] && fotos[d].zonas[z.id]) || []).slice(0, 6);
-      return `<div class="rc-zona ${Z.falta.length <= 12 ? "rc-junto" : ""}"><div class="rc-zh"><h3>${esc(nomeZona(z))}</h3><div class="rc-zh-n"><div><b>${Z.fim ? esc(fd(Z.fim, true)) : "Concluído"}</b><span>conclusão prevista</span></div></div></div>
+      return `<div class="rc-zona ${Z.falta.length <= 12 ? "rc-junto" : ""}"><div class="rc-zh"><h3>${esc(nomeZona(z))}</h3><div class="rc-zh-n"><b>${Z.fim ? esc(fd(Z.fim, true)) : "Concluído"}</b><span>conclusão prevista</span></div></div>
         ${fz.length ? `<div class="rc-fotos z" style="margin-bottom:14px">${fz.map(figura).join("")}</div>` : ""}${tabelaFalta(Z.falta, true)}</div>`;
     }).join("")}
-    <p class="rc-nota">As datas indicadas são previsões à data deste relatório e podem ajustar-se com o avanço da obra.</p></section>` : "";
-  return `<div class="rc">${capa}${sit}${fotosAp}${zonasHTML}</div>`;
+    <p class="rc-nota">As datas indicadas são previsões à data deste relatório e podem ajustar-se com o avanço da obra.</p></div></section>` : "";
+  const fim = `<section class="rc-pg rc-fim">
+    <div class="rc-capa-img"><img src="${IMG.fim}" alt="ALTIS Residences, a entrada"></div>
+    <div class="rc-fim-b"><div class="rc-logo">${LOGO_ALTIS}</div><h2>Obrigado</h2><p class="rc-tag">Um conceito de luxo e harmonia</p>
+      <div class="rc-fim-c"><span>${CONTACTOS.tel}</span><span>${CONTACTOS.email}</span><span>${CONTACTOS.site}</span></div>
+      <p class="rc-fim-n">As imagens do edifício são meramente ilustrativas. As fotografias das vistorias mostram a obra no dia indicado.</p></div></section>`;
+  return `<div class="rc">${capa}${sit}${fotosAp}${zonasHTML}${fim}</div>`;
 }
 
 /** Fotografias do apartamento e das zonas, por dia de vistoria (mais recente primeiro). */
