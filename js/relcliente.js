@@ -1,6 +1,6 @@
 // Relatório para o cliente: um apartamento, com capa, o ponto de situação, as fotografias por vistoria e as zonas comuns.
 // Para entregar ao comprador, com a imagem da ALTIS Residences. Mostra só o que interessa ao cliente:
-// a percentagem mais alta de cada trabalho (fiscal ou empreiteiro, sem dizer de quem) e a data prevista,
+// a percentagem mais alta de cada trabalho (sem percentagem total: só há os trabalhos de acabamento) (fiscal ou empreiteiro, sem dizer de quem) e a data prevista,
 // sem atrasos, equipas, pendentes nem comentários da fiscalização.
 import { diffDays } from "../engine.js";
 import { $, esc, fd, ui } from "./base.js";
@@ -102,6 +102,8 @@ const CSS = `
 .rc-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: stretch; margin: 8px 0 30px; }
 .rc-big { background: var(--rc-n); color: #fff; border-radius: 4px; padding: 24px 26px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
 .rc-big b { color: #fff; font-size: 76px; font-weight: 300; line-height: 1; }
+.rc-big b.rc-big-d { font-size: 46px; line-height: 1.05; text-wrap: balance; }
+.rc-big span:first-child { font-family: Montserrat, Archivo, sans-serif; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--rc-sand); }
 .rc-big span { color: rgba(255, 255, 255, .82); font-size: 16px; }
 .rc-bar { height: 8px; background: rgba(255, 255, 255, .18); border-radius: 4px; overflow: hidden; }
 .rc-bar i { display: block; height: 100%; background: var(--rc-sand); }
@@ -147,6 +149,7 @@ const CSS = `
   .rc-capa h1 { font-size: 36px; }
   .rc-hero { grid-template-columns: minmax(0, 1fr); }
   .rc-big b { font-size: 60px; }
+  .rc-big b.rc-big-d { font-size: 36px; }
   .rc-fotos.z { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rc-av { min-width: 96px; }
   .rc-t { font-size: 14px; }
@@ -184,16 +187,16 @@ export function relatorioClienteHTML(u, { dias, max, zonas, fotos }) {
   const capa = `<section class="rc-pg rc-capa">${FACHADA}
     <div class="rc-logo">${LOGO_ALTIS}</div>
     <div class="rc-capa-t"><p class="rc-k">Relatório de acompanhamento da obra</p><h1>${u.tipo === "Loja" ? "Loja" : "Apartamento"}<b>${esc(u.id)}</b></h1><p class="rc-capa-s">${esc(an.l)}</p></div>
-    <div class="rc-capa-p"><span>Ponto de situação a <b>${esc(dataLonga(hoje))}</b></span><span>Avanço <b>${R.pct}%</b></span></div>
+    <div class="rc-capa-p"><span>Ponto de situação a <b>${esc(dataLonga(hoje))}</b></span>${R.fim ? `<span>Conclusão prevista <b>${esc(mesAno(R.fim))}</b></span>` : ""}</div>
     <div class="rc-capa-f">ALTIS Residences · ${LOCAL}</div></section>`;
   const sit = `<section class="rc-pg">${topo(u, hoje)}
     <h2>O seu ${u.tipo === "Loja" ? "espaço" : "apartamento"}</h2>
-    <p class="rc-lead">Ponto de situação dos trabalhos no seu ${u.tipo === "Loja" ? "espaço" : "apartamento"}, ${esc(ondeU(u))}.</p>
+    <p class="rc-lead">Ponto de situação dos trabalhos de acabamento no seu ${u.tipo === "Loja" ? "espaço" : "apartamento"}, ${esc(ondeU(u))}.</p>
     <div class="rc-hero">
-      <div class="rc-big"><b>${R.pct}%</b><span>${R.pct >= 100 ? "Os trabalhos estão concluídos." : "dos trabalhos estão concluídos"}</span><span class="rc-bar"><i style="width:${R.pct}%"></i></span></div>
+      <div class="rc-big"><span>Conclusão prevista</span><b class="rc-big-d">${R.fim ? esc(mesAno(R.fim)) : "Concluído"}</b>${R.fim ? `<span>${esc(dataLonga(R.fim))}</span>` : ""}</div>
       <div class="rc-kpis">
-        <div class="rc-kpi"><span>Conclusão prevista</span><b>${R.fim ? esc(mesAno(R.fim)) : "Concluído"}</b>${R.fim ? `<small>${esc(fd(R.fim, true))}</small>` : ""}</div>
-        <div class="rc-kpi"><span>Trabalhos concluídos</span><b>${R.feitos.length} de ${R.n}</b>${R.emCurso ? `<small>${pl(R.emCurso, "trabalho em curso", "trabalhos em curso")}</small>` : ""}</div>
+        <div class="rc-kpi"><span>Trabalhos de acabamento por concluir</span><b>${R.falta.length}</b>${R.emCurso ? `<small>${pl(R.emCurso, "já em curso", "já em curso")}</small>` : ""}</div>
+        <div class="rc-kpi"><span>Trabalhos de acabamento concluídos</span><b>${R.feitos.length}</b></div>
       </div>
     </div>
     <h3>Trabalhos por concluir</h3>${tabelaFalta(R.falta, false)}
@@ -212,7 +215,7 @@ export function relatorioClienteHTML(u, { dias, max, zonas, fotos }) {
     ${zs.map((z) => {
       const Z = resumoCliente(z);
       const fz = dias.flatMap((d) => (fotos[d] && fotos[d].zonas[z.id]) || []).slice(0, 6);
-      return `<div class="rc-zona ${Z.falta.length <= 12 ? "rc-junto" : ""}"><div class="rc-zh"><h3>${esc(nomeZona(z))}</h3><div class="rc-zh-n"><div><b>${Z.pct}%</b><span>concluído</span></div><div><b>${Z.fim ? esc(fd(Z.fim, true)) : "Concluído"}</b><span>conclusão prevista</span></div></div></div>
+      return `<div class="rc-zona ${Z.falta.length <= 12 ? "rc-junto" : ""}"><div class="rc-zh"><h3>${esc(nomeZona(z))}</h3><div class="rc-zh-n"><div><b>${Z.fim ? esc(fd(Z.fim, true)) : "Concluído"}</b><span>conclusão prevista</span></div></div></div>
         ${fz.length ? `<div class="rc-fotos z" style="margin-bottom:14px">${fz.map(figura).join("")}</div>` : ""}${tabelaFalta(Z.falta, true)}</div>`;
     }).join("")}
     <p class="rc-nota">As datas indicadas são previsões à data deste relatório e podem ajustar-se com o avanço da obra.</p></section>` : "";
