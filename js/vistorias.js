@@ -67,6 +67,7 @@ export function vistoriasView() {
   const html = `
     <div class="card-h"><h1>Relatórios de vistoria</h1></div>
     <p>Cada vez que o fiscal guarda uma vistoria, fica registado o que mudou: a percentagem antes e depois, o comentário e as fotografias. Escolha um ou mais dias e veja o relatório, que pode imprimir ou guardar em PDF.</p>
+    ${store.user.papel === "dono" ? `<section class="card rc-ent no-print"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><div><h2 style="margin:0">Relatório para o cliente</h2><p class="note" style="margin:4px 0 0">Um apartamento, com a imagem da ALTIS Residences: capa, o que falta fazer e as datas previstas, fotografias das vistorias e zonas comuns.</p></div><a class="btn pri" href="#relcli">Fazer o relatório</a></div></section>` : ""}
     <div id="vlista"><div class="note">A carregar as vistorias...</div></div>`;
   return {
     html, bind: async () => {

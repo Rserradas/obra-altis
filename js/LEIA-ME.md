@@ -21,6 +21,8 @@ A aplicação abre em `app.js`, que só arranca o resto. O código de cada ecrã
 | `previsao.js` | Fim da obra. | 242 |
 | `proximas.js` | Próximas semanas e impedimentos (o que falta para cada trabalho poder arrancar). | 330 |
 | `relgraf.js` | Gráficos do relatório de vistoria: avanço de cada fração vistoriada e Gantt de cada fração. | 85 |
+| `relcliente.js` | Relatório para o cliente: capa ALTIS Residences, avanço do apartamento (percentagem mais alta), fotografias por vistoria e zonas comuns. | 287 |
+| `logo.js` | Logótipo ALTIS Residences em SVG (vetorizado), cor do texto. | 1 |
 | `segurar.js` | O que está a segurar a obra. | 202 |
 | `semana.js` | A minha semana, relatório para reunião e pesquisa rápida. | 206 |
 | `ultimas.js` | Últimas alterações: lista do que se gravou nesta sessão, para anular depois de o aviso desaparecer. | 120 |

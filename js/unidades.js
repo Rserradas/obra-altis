@@ -1,4 +1,5 @@
 // Apartamentos, página da fração, vistoria e fotografias.
+import { abrirRelCliente } from "./relcliente.js";
 import { addDays, diffDays, pctEfetiva } from "../engine.js";
 import { $, ESTADO, ICON, can, deltaHTML, erroSimples, esc, fd, fdt, reporFiltros, toast, ui } from "./base.js";
 import { blocoLabel, eModelo, modeloTag, modelos, nomeAtiv } from "./calculo.js";
@@ -174,7 +175,7 @@ export function unidadeView(id) {
   const pendVist = pendDe(u.id).filter(pendVivo);
   const html = `
     <div class="row" style="justify-content:space-between"><div class="row" style="gap:6px"><a class="back" href="#unidades">Apartamentos</a>
-      ${(() => { const vz = vizinhas(u.id); return `<span class="unav">${vz.ant ? `<a class="btn sm" href="#u-${esc(vz.ant)}" title="Fração anterior">‹ ${esc(vz.ant)}</a>` : ""}${vz.seg ? `<a class="btn sm" href="#u-${esc(vz.seg)}" title="Fração seguinte">${esc(vz.seg)} ›</a>` : ""}</span>`; })()}</div><div class="row" style="gap:6px"><a class="btn sm" href="#plano" data-verplano="${esc(u.id)}|${esc(u.bloco)}">Ver nos trabalhos</a><a class="btn sm" href="#gantt" data-vergantt="${esc(u.id)}|${esc(u.bloco)}">Ver no Gantt</a>${can("criar") ? `<button class="btn sm" data-nova="unit:${esc(u.id)}">+ Nova atividade nesta fração</button>` : ""}</div></div>
+      ${(() => { const vz = vizinhas(u.id); return `<span class="unav">${vz.ant ? `<a class="btn sm" href="#u-${esc(vz.ant)}" title="Fração anterior">‹ ${esc(vz.ant)}</a>` : ""}${vz.seg ? `<a class="btn sm" href="#u-${esc(vz.seg)}" title="Fração seguinte">${esc(vz.seg)} ›</a>` : ""}</span>`; })()}</div><div class="row" style="gap:6px"><a class="btn sm" href="#plano" data-verplano="${esc(u.id)}|${esc(u.bloco)}">Ver nos trabalhos</a><a class="btn sm" href="#gantt" data-vergantt="${esc(u.id)}|${esc(u.bloco)}">Ver no Gantt</a>${store.user.papel === "dono" && (u.tipo === "Apartamento" || u.tipo === "Loja") && !u.teste ? `<button class="btn sm" data-relcli="${esc(u.id)}" title="Relatório com a imagem da ALTIS Residences, para entregar ao cliente">Relatório para o cliente</button>` : ""}${can("criar") ? `<button class="btn sm" data-nova="unit:${esc(u.id)}">+ Nova atividade nesta fração</button>` : ""}</div></div>
     ${u.teste ? `<div class="banner teste-b"><span><b>Fração de teste.</b> Pode mexer à vontade: não conta para o painel, para o fim da obra nem para as estatísticas, e não mexe nas datas das outras frações. Quando acabar os testes, elimine-a.</span></div>` : ""}
     <div class="uhead">
       <div><div class="eyebrow">${esc(u.tipo)}${u.bloco !== "Geral" ? " · " + blocoLabel(u.bloco) : ""}${u.tipo === "Apartamento" ? " · piso " + u.piso : ""}${store.user.papel === "dono" && (u.tipo === "Apartamento" || u.tipo === "Loja") && !u.teste ? ` <button class="btn sm ghost mod-tg" data-modelo="${esc(u.id)}" aria-pressed="${eModelo(u.id)}">${eModelo(u.id) ? "Deixar de ser andar modelo" : "Marcar como andar modelo"}</button>` : ""}</div><h1>${esc(u.tipo === "Apartamento" || u.tipo === "Loja" ? u.id : u.nome)}${modeloTag(u.id)}</h1></div>
@@ -323,6 +324,7 @@ export function bindUnidade(u) {
     toast(msg, seg ? { acao: { label: `Seguinte: ${seg}`, fn: () => (location.hash = "#u-" + seg) } } : {});
     render();
   };
+  const rcli = document.querySelector("[data-relcli]"); if (rcli) rcli.onclick = () => abrirRelCliente(rcli.dataset.relcli);
   const rh = document.querySelector("[data-relhoje]");
   if (rh) rh.onclick = () => { ui.relVist = { dias: [vistCorrDia() || diaLocal(new Date().toISOString())], por: store.user.email }; location.hash = "#relvist"; };
   bindVistDia(u.id);

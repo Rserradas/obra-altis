@@ -1,4 +1,5 @@
 // Arranque, versão, desenho principal da página e login.
+import { relClienteView } from "./relcliente.js";
 import { CloudStore, DemoStore } from "../store.js";
 import { abrirGuia, ajudaEcra } from "./ajuda.js";
 import { $, ICON, PAPEL, VERSAO, VISTAS, avisoErroEscrita, can, erroSimples, esc, filtrosAlterados, guardarFiltros, instalarAnular, lerFiltros, mudarVista, reporFiltros, toast, ui, vistaSelHTML } from "./base.js";
@@ -130,7 +131,7 @@ export async function sairConfirmar() {
 
 export function render() {
   const app = $("#app");
-  if (!location.hash.startsWith("#relvist")) document.title = "Controlo de Obra ALTIS";
+  if (!location.hash.startsWith("#relvist") && !location.hash.startsWith("#relcli")) document.title = "Controlo de Obra ALTIS";
   if (store.needsLogin()) { app.innerHTML = loginHTML(); bindLogin(); setLastView("login"); return; }
   if (store.user.papel === "sem_acesso") {
     app.innerHTML = `<div class="login"><div class="login-box"><h2>Conta sem acesso</h2><p>A conta <b>${esc(store.user.email)}</b> entrou, mas ainda não tem perfil nesta obra. Peça ao dono de obra para o adicionar em Equipa.</p><button class="btn" id="sair">Sair</button></div></div>`;
@@ -309,9 +310,10 @@ export function routeView() {
   }
   if (h === "equipa" && store.user.papel !== "dono") h = "painel";
   if (h === "equipas" && !can("executar")) h = "painel";
-  const v = { pendentes: pendentesView, painel: painelView, unidades: unidadesView, plano: planoView, regras: regrasView, equipa: equipaView, copia: copiaView, equipas: equipasView, gantt: ganttView, semana: semanaView, relatorio: relatorioView, vistorias: vistoriasView, relvist: relVistView, previsao: previsaoView, proximas: proximasView, planequipa: planEquipaView, segurar: segurarView, grupos: gruposView }[h] || painelView;
+  if (h === "relcli" && store.user.papel !== "dono") h = "vistorias";
+  const v = { pendentes: pendentesView, painel: painelView, unidades: unidadesView, plano: planoView, regras: regrasView, equipa: equipaView, copia: copiaView, equipas: equipasView, gantt: ganttView, semana: semanaView, relatorio: relatorioView, vistorias: vistoriasView, relvist: relVistView, relcli: relClienteView, previsao: previsaoView, proximas: proximasView, planequipa: planEquipaView, segurar: segurarView, grupos: gruposView }[h] || painelView;
   if (h === "planequipa" && !can("executar")) h = "painel";
-  const navDe = { equipa: "regras", copia: "regras", grupos: "regras", equipas: "regras", planequipa: "regras", relatorio: "painel", relvist: "vistorias", segurar: "painel" };
+  const navDe = { equipa: "regras", copia: "regras", grupos: "regras", equipas: "regras", planequipa: "regras", relatorio: "painel", relvist: "vistorias", relcli: "vistorias", segurar: "painel" };
   return { nav: navDe[h] || (h in { painel: 1, unidades: 1, plano: 1, regras: 1, gantt: 1, semana: 1, vistorias: 1, previsao: 1, pendentes: 1, proximas: 1 } ? h : "painel"), ...v() };
 }
 
