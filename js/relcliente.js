@@ -2,7 +2,7 @@
 // Para entregar ao comprador, com a imagem da ALTIS Residences. Mostra só o que interessa ao cliente:
 // a percentagem mais alta de cada trabalho (sem percentagem total: só há os trabalhos de acabamento) (fiscal ou empreiteiro, sem dizer de quem) e a data prevista,
 // sem atrasos, equipas, pendentes nem comentários da fiscalização.
-import { diffDays } from "../engine.js";
+import { addDays, diffDays } from "../engine.js";
 import { $, esc, fd, ui } from "./base.js";
 import { blocoLabel, nomeAtiv } from "./calculo.js";
 import { S, store } from "./estado.js";
@@ -17,6 +17,13 @@ const dataLonga = (iso) => { const [y, m, d] = iso.split("-"); return `${+d} de 
 const mesAno = (iso) => { const [y, m] = iso.split("-"); return `${MESES_L[+m - 1]} de ${y}`; };
 const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const LOCAL = "Palmarejo Grande · Cidade da Praia";
+/** Dias de folga somados a todas as datas de conclusão do relatório do cliente (só neste relatório). */
+export const FOLGA_PADRAO = 60;
+const FOLGA_KEY = "obra-relcli-folga";
+export const folgaGuardada = () => { try { const v = localStorage.getItem(FOLGA_KEY); return v != null && v !== "" && Number.isFinite(+v) ? Math.max(0, Math.min(365, Math.round(+v))) : FOLGA_PADRAO; } catch (e) { return FOLGA_PADRAO; } };
+const guardaFolga = (n) => { try { localStorage.setItem(FOLGA_KEY, String(n)); } catch (e) { /* sem armazenamento */ } };
+let FOLGA = FOLGA_PADRAO; // a folga do relatório que se está a desenhar
+const comFolga = (iso) => (iso && FOLGA ? addDays(iso, FOLGA) : iso);
 
 /** Percentagem para o cliente: a mais alta entre a do empreiteiro e a do fiscal; concluída é 100. */
 export const pctCliente = (a, r) => (r && r.estado === "concluida" ? 100 : Math.max(0, Math.min(100, Math.round(Math.max(Number(a.pctEmp) || 0, Number(a.pctFiscal) || 0)))));
@@ -187,7 +194,7 @@ const secao = (titulo, sub) => `<header class="rc-sec"><h2>${esc(titulo)}</h2>${
 const avHTML = (p) => `<span class="rc-av"><span class="rc-bar"><i style="width:${p}%"></i></span><b>${p}%</b></span>`;
 function tabelaFalta(xs, curta) {
   if (!xs.length) return `<p class="rc-vazio">Não há trabalhos por concluir.</p>`;
-  const linhas = (lista) => lista.map(({ a, r }) => `<tr><td>${esc(nomeAtiv(a))}</td><td>${avHTML(pctCliente(a, r))}</td><td>${r.provFim || r.fim ? esc(fd(r.provFim || r.fim, true)) : "a definir"}</td></tr>`).join("");
+  const linhas = (lista) => lista.map(({ a, r }) => `<tr><td>${esc(nomeAtiv(a))}</td><td>${avHTML(pctCliente(a, r))}</td><td>${r.provFim || r.fim ? esc(fd(comFolga(r.provFim || r.fim), true)) : "a definir"}</td></tr>`).join("");
   const grupos = curta ? `<tbody>${linhas(xs.slice().sort((p, q) => String(p.r.provFim || "").localeCompare(String(q.r.provFim || ""))))}</tbody>`
     : porGrupo(xs).map((g) => `<tbody class="${g.xs.length <= 12 ? "rc-tb" : ""}"><tr class="rc-g"><td colspan="3">${esc(g.nome)}</td></tr>${linhas(g.xs)}</tbody>`).join("");
   return `<table class="rc-t"><thead><tr><th>Trabalho</th><th>Avanço</th><th>Conclusão prevista</th></tr></thead>${grupos}</table>`;
@@ -195,8 +202,10 @@ function tabelaFalta(xs, curta) {
 const figura = (f) => { const a = S.acts[f.ativ]; return `<figure><img src="${esc(f.data)}" alt="${esc(a ? nomeAtiv(a) : "Fotografia da obra")}"><figcaption>${esc(a ? nomeAtiv(a) : "")}</figcaption></figure>`; };
 
 /** O documento todo (capa, apartamento, fotografias, zonas comuns, contracapa). fotos: { dia: { ap: [...], zonas: { id: [...] } } } */
-export function relatorioClienteHTML(u, { dias, max, zonas, fotos }) {
+export function relatorioClienteHTML(u, { dias, max, zonas, fotos, folga = FOLGA_PADRAO }) {
+  FOLGA = Math.max(0, Math.round(Number(folga) || 0));
   const hoje = S.hoje, R = resumoCliente(u), an = andarDe(u);
+  if (R.fim) R.fim = comFolga(R.fim);
   const lim = (xs) => (max ? xs.slice(0, max) : xs);
   const casa = u.tipo === "Loja" ? "espaço" : "apartamento";
   const capa = `<section class="rc-pg rc-capa">
@@ -227,7 +236,7 @@ export function relatorioClienteHTML(u, { dias, max, zonas, fotos }) {
     <div class="rc-banda"><img src="${IMG.zonas}" alt="ALTIS Residences, a piscina e os espaços verdes"></div><div class="rc-in">
     <p class="rc-lead">${esc(zs.map(nomeZona).join(", ").replace(/, ([^,]*)$/, " e $1"))}: o que falta concluir e quando.</p>
     ${zs.map((z) => {
-      const Z = resumoCliente(z);
+      const Z = resumoCliente(z); if (Z.fim) Z.fim = comFolga(Z.fim);
       const fz = dias.flatMap((d) => (fotos[d] && fotos[d].zonas[z.id]) || []).slice(0, 6);
       return `<div class="rc-zona ${Z.falta.length <= 12 ? "rc-junto" : ""}"><div class="rc-zh"><h3>${esc(nomeZona(z))}</h3><div class="rc-zh-n"><b>${Z.fim ? esc(fd(Z.fim, true)) : "Concluído"}</b><span>conclusão prevista</span></div></div>
         ${fz.length ? `<div class="rc-fotos z" style="margin-bottom:14px">${fz.map(figura).join("")}</div>` : ""}${tabelaFalta(Z.falta, true)}</div>`;
@@ -258,10 +267,11 @@ async function carregarFotos(u) {
   return out;
 }
 
-export function abrirRelCliente(uid) { ui.relCli = { u: uid, dias: null, max: 12, zonas: true }; location.hash = "#relcli"; }
+export function abrirRelCliente(uid) { ui.relCli = { u: uid, dias: null, max: 12, zonas: true, folga: folgaGuardada() }; location.hash = "#relcli"; }
 
 export function relClienteView() {
-  const st = ui.relCli || (ui.relCli = { u: "", dias: null, max: 12, zonas: true });
+  const st = ui.relCli || (ui.relCli = { u: "", dias: null, max: 12, zonas: true, folga: folgaGuardada() });
+  if (st.folga == null) st.folga = folgaGuardada();
   const lista = apartamentosCli();
   const u = S.uMap[st.u];
   const sel = `<label class="f">Apartamento<select class="inp" id="rcU"><option value="">Escolha</option>${lista.map((x) => `<option value="${esc(x.id)}" ${x.id === st.u ? "selected" : ""}>${esc(x.id)}${x.tipo === "Loja" ? " (loja)" : ""}</option>`).join("")}</select></label>`;
@@ -272,9 +282,10 @@ export function relClienteView() {
       <div class="card-h"><h1>Relatório para o cliente</h1></div>
       <div class="rc-ops-l">${sel}
         <label class="f">Fotografias por vistoria<select class="inp" id="rcMax">${[[4, "Até 4"], [8, "Até 8"], [12, "Até 12"], [0, "Todas"]].map(([v, l]) => `<option value="${v}" ${st.max === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="f">Dias a somar às datas<input class="inp" id="rcFolga" type="number" inputmode="numeric" min="0" max="365" step="1" value="${st.folga}" style="width:7em"></label>
         ${zonasDe(u).length ? `<label class="check"><input type="checkbox" id="rcZc" ${st.zonas ? "checked" : ""}><span>Incluir as zonas comuns (${esc(zonasDe(u).map(nomeZona).join(", "))})</span></label>` : ""}</div>
       <div><b>Vistorias com fotografias</b> <span class="note" id="rcDiasN"></span><div class="rc-dias" id="rcDias"><span class="note">A carregar as fotografias...</span></div></div>
-      <p class="note">O cliente vê o avanço de cada trabalho (o mais alto entre o empreiteiro e o fiscal) e as datas previstas. Atrasos, equipas, pendentes e comentários da fiscalização não aparecem.</p>
+      <p class="note">O cliente vê o avanço de cada trabalho (o mais alto entre o empreiteiro e o fiscal) e as datas previstas com mais <b id="rcFolgaN">${st.folga}</b> dias, em todas as conclusões (trabalhos, apartamento e zonas comuns). Os dias a somar não aparecem no relatório e ficam lembrados neste dispositivo; por defeito são ${FOLGA_PADRAO}. Atrasos, equipas, pendentes e comentários da fiscalização não aparecem.</p>
     </div>
     <div id="rcDoc"><div class="note">A preparar o relatório...</div></div>`;
   return {
@@ -285,10 +296,13 @@ export function relClienteView() {
       $("#rcU").onchange = (e) => { st.u = e.target.value; st.dias = null; render(); };
       $("#rcMax").onchange = (e) => { st.max = +e.target.value; desenha(); };
       const zc = $("#rcZc"); if (zc) zc.onchange = () => { st.zonas = zc.checked; desenha(); };
-      let fotos = {};
+      const fg = $("#rcFolga");
+      fg.oninput = () => { const v = fg.value.trim(), n = Math.round(+v); if (v === "" || !Number.isFinite(n) || n < 0 || n > 365) return; st.folga = n; guardaFolga(n); $("#rcFolgaN").textContent = n; desenha(); };
+      fg.onchange = () => { const n = Math.round(+fg.value); if (fg.value.trim() === "" || !Number.isFinite(n) || n < 0) fg.value = st.folga; else if (n > 365) { fg.value = 365; fg.oninput(); } };
+      let fotos = {}, todos = [];
       try { fotos = await carregarFotos(u); } catch (e) { fotos = {}; }
       if (!$("#rcDoc") || ui.relCli !== st || st.u !== u.id) return; // mudou de ecrã entretanto
-      const todos = Object.keys(fotos).sort().reverse();
+      todos = Object.keys(fotos).sort().reverse();
       if (!st.dias) st.dias = new Set(todos.slice(0, 3)); // por defeito, as 3 vistorias mais recentes
       function desenhaDias() {
         const box = $("#rcDias");
@@ -300,8 +314,8 @@ export function relClienteView() {
         const t = $("#rcTodas"); if (t) t.onclick = () => { st.dias = todos.every((d) => st.dias.has(d)) ? new Set() : new Set(todos); desenhaDias(); desenha(); };
       }
       function desenha() {
-        const doc = $("#rcDoc"); if (!doc) return;
-        doc.innerHTML = relatorioClienteHTML(u, { dias: todos.filter((d) => st.dias.has(d)), max: st.max, zonas: st.zonas, fotos });
+        const doc = $("#rcDoc"); if (!doc || !st.dias) return; // ainda a carregar as fotografias
+        doc.innerHTML = relatorioClienteHTML(u, { dias: todos.filter((d) => st.dias.has(d)), max: st.max, zonas: st.zonas, fotos, folga: st.folga });
       }
       desenhaDias(); desenha();
     },
