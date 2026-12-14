@@ -221,7 +221,7 @@ export function bindGantt() {
   drawGantt();
 }
 /** Avisos de hoje, como na Minha semana: o que já devia estar marcado e ainda não está (sem as Datas por confirmar). */
-export const GANTT_AVISOS = [["atrcom", "Atrasadas para começar", "Já deviam ter começado e ainda não estão marcadas como iniciadas"], ["comhoje", "Começam hoje", "Previstas para hoje e ainda não iniciadas"], ["acabhoje", "Acabam hoje", "Previstas para acabar hoje e ainda não concluídas"]];
+export const GANTT_AVISOS = [["atrcom", "Atrasadas para começar", "Já deviam ter começado e ainda não estão marcadas como iniciadas"], ["comhoje", "Começam hoje", "Previstas para hoje e ainda não iniciadas"], ["acabhoje", "Acabam hoje", "Previstas para acabar hoje e ainda não concluídas"], ["atrfim", "Atrasadas para acabar", "Já deviam ter acabado e ainda não estão concluídas"]];
 export const GANTT_EST = [["", "Todas"], ["proximas", "Próximas 2 semanas"], ["em_curso", "Em curso"], ["atrasada", "Atrasadas"], ["nao_iniciada", "Não iniciadas"], ["bloqueada", "Bloqueadas"], ["porconfirmar", "Datas por confirmar"], ["concluida", "Concluídas"]];
 export const semAcentos = (t) => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 /** Nomes das atividades pela ordem da sequência da obra. */
@@ -270,6 +270,7 @@ export function ganttPassa(a, r) {
     case "atrcom": if (conc || a.realInicio || r.semPlano || !(r.inicio < S.hoje)) return false; break;
     case "comhoje": if (conc || a.realInicio || r.semPlano || r.inicio !== S.hoje) return false; break;
     case "acabhoje": if (conc || r.semPlano || r.fim !== S.hoje) return false; break;
+    case "atrfim": if (conc || r.semPlano || !r.fim || !(r.fim < S.hoje)) return false; break;
   }
   const fim = maxD(r.fim, r.provFim);
   if (g.de && fim && fim < g.de) return false;

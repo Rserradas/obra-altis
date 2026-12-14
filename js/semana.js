@@ -38,12 +38,15 @@ export function semanaView() {
   const atrCom = base.filter((x) => porIniciar(x) && x.r.inicio < hoje).sort(porData);
   const comHoje = base.filter((x) => porIniciar(x) && x.r.inicio === hoje).sort(porData);
   const acabHoje = base.filter(({ r }) => r.estado !== "concluida" && !r.semPlano && r.fim === hoje).sort((x, y) => x.a.unidade.localeCompare(y.a.unidade));
+  // já deviam ter acabado (fim previsto antes de hoje) e não estão concluídas, tenham ou não começado
+  const atrFim = base.filter(({ r }) => r.estado !== "concluida" && !r.semPlano && r.fim && r.fim < hoje).sort((x, y) => x.r.fim.localeCompare(y.r.fim) || x.a.unidade.localeCompare(y.a.unidade));
   const AVISOS = [["atrcom", "Atrasadas para começar", atrCom, "Já deviam ter começado e ainda não estão marcadas como iniciadas"],
     ["comhoje", "Começam hoje", comHoje, "Previstas para hoje e ainda não iniciadas"],
-    ["acabhoje", "Acabam hoje", acabHoje, "Previstas para acabar hoje e ainda não concluídas"]];
+    ["acabhoje", "Acabam hoje", acabHoje, "Previstas para acabar hoje e ainda não concluídas"],
+    ["atrfim", "Atrasadas para acabar", atrFim, "Já deviam ter acabado e ainda não estão concluídas, da mais atrasada para a menos"]];
   const aviso = AVISOS.find(([k]) => k === w.ver);
   const VER = [["", "Tudo"], ["curso", "Em curso"], ["comecar", "Para começar"], ["espera", "À espera de outras"]];
-  const MAX = aviso ? 200 : 60;
+  const MAX = aviso ? 500 : 60;
   // escolher várias: marca-se na lista e regista-se tudo de uma vez, com data de início e de fim
   const folha = ui.semTab === "folha";
   const esc0 = !folha && !!ui.semEsc && can("executar");
@@ -64,8 +67,8 @@ export function semanaView() {
     return `<div class="srow ${r.atrasada ? "atr" : ""} ${esc0 ? "esc" : ""} ${marc ? "sel" : ""}" ${esc0 ? `data-srow="${a.id}"` : ""}>
       <span class="mono su">${esc(a.unidade)}</span>
       ${nomeTag}><b>${esc(nomeAtiv(a))}</b>${a.equipa || esperaPor.length || nImp ? `<span class="sx">${nImp ? `<small class="impx" title="Tem impedimentos por resolver: veja em Próximas semanas ou na ficha">${nImp === 1 ? "1 impedimento" : nImp + " impedimentos"}</small>` : ""}${a.equipa ? `<small>${esc(a.equipa)}</small>` : ""}${esperaPor.length ? `<small class="wait1">à espera de ${esc(esperaPor.slice(0, 2).join(", "))}${esperaPor.length > 2 ? "..." : ""}</small>` : ""}</span>` : ""}${esc0 ? "</span>" : "</button>"}
-      <div class="si">${tipo === "curso" ? `<div class="sbar"><i style="width:${pct}%"></i></div><span class="num mono">${pct}%</span><span class="note">${r.fim === hoje ? "acaba hoje" : "até " + fd(r.fim)}</span>`
-        : `<span class="note">${r.inicio < hoje ? `devia ter começado a ${fd(r.inicio)}` : `${tipo === "espera" ? "pode começar" : "começa"} ${r.inicio === hoje ? "hoje" : fd(r.inicio)}`}${w.ver === "acabhoje" ? ", devia acabar hoje" : ""}</span>`}${deltaHTML(r.atraso)}</div>
+      <div class="si">${tipo === "curso" ? `<div class="sbar"><i style="width:${pct}%"></i></div><span class="num mono">${pct}%</span><span class="note">${r.fim === hoje ? "acaba hoje" : r.fim < hoje ? "devia ter acabado a " + fd(r.fim) : "até " + fd(r.fim)}</span>`
+        : `<span class="note">${r.inicio < hoje ? `devia ter começado a ${fd(r.inicio)}` : `${tipo === "espera" ? "pode começar" : "começa"} ${r.inicio === hoje ? "hoje" : fd(r.inicio)}`}${w.ver === "acabhoje" ? ", devia acabar hoje" : w.ver === "atrfim" ? ", devia ter acabado a " + fd(r.fim) : ""}</span>`}${deltaHTML(r.atraso)}</div>
       <div class="sa">${esc0 ? `<input type="checkbox" class="sck" ${marc ? "checked" : ""} tabindex="-1" aria-label="Escolher ${esc(nomeAtiv(a) + " " + a.unidade)}">` : tipo === "curso" ? `<button class="btn sm" data-q="mais|${a.id}" ${pct >= 95 ? "disabled" : ""}>+10%</button><button class="btn sm ok" data-q="fim|${a.id}">Concluir</button>`
         : tipo === "comecar" ? `<button class="btn sm pri" data-q="ini|${a.id}">Iniciar</button><button class="btn sm ok" data-q="fim|${a.id}" title="Já está feita: fica concluída hoje">Concluir</button>` : `<button class="btn sm" data-a="${a.id}">Ver ficha</button>`}</div>
     </div>`;
