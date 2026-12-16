@@ -3,6 +3,7 @@ import { addDays, diffDays, pctEfetiva } from "../engine.js";
 import { esc, fd } from "./base.js";
 import { nomeAtiv } from "./calculo.js";
 import { S } from "./estado.js";
+import { gruposEsp, itemDe } from "./grupos.js";
 
 const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 /** Avanço médio da obra (as frações de teste não contam), ponderado pela duração como o de cada fração. */
@@ -47,7 +48,22 @@ function marcas(ini, fim) {
   return out;
 }
 
-/** Gantt de uma fração: uma linha por atividade, na ordem da sequência. As vistoriadas neste relatório ficam em destaque. */
+/** Arruma as atividades pelos grupos de especialidades (pela ordem dos grupos; dentro de cada um, a ordem da sequência).
+ *  Uma especialidade que esteja em vários grupos fica só no primeiro, para não aparecer repetida; as sem grupo ficam em Outras. */
+function porGrupos(xs) {
+  const gi = new Map();
+  gruposEsp().forEach((g, i) => (g.itens || []).forEach((it) => { if (!gi.has(it)) gi.set(it, { k: g.id, nome: g.nome, i }); }));
+  const m = new Map(), vistos = new Set();
+  for (const x of xs) {
+    if (vistos.has(x.a.id)) continue; vistos.add(x.a.id);
+    const g = gi.get(itemDe(x.a)) || { k: "_outras", nome: "Outras", i: 9999 };
+    if (!m.has(g.k)) m.set(g.k, { ...g, xs: [] });
+    m.get(g.k).xs.push(x);
+  }
+  return [...m.values()].sort((p, q) => p.i - q.i);
+}
+
+/** Gantt de uma fração: uma linha por atividade, por grupo de especialidades. As vistoriadas neste relatório ficam em destaque. */
 export function ganttFracaoHTML(uid, vistas) {
   const u = S.uMap[uid];
   if (!u || !u.acts.length) return "";
@@ -76,8 +92,8 @@ export function ganttFracaoHTML(uid, vistas) {
   const ticks = marcas(ini, fim).map(([d, t]) => `<span style="left:${x(d)}%">${esc(t)}</span>`).join("");
   return `<div class="rg-g">
     <div class="rg-g-l rg-g-cab"><span class="rg-g-n">Planeamento</span><span class="rg-g-t rg-g-ax">${ticks}</span><span class="rg-g-p"></span></div>
-    <div class="rg-g-c" style="--hoje:${hojeX.toFixed(2)}">${linhas.map(fila).join("")}</div>
-    <p class="rv-nota rg-leg">${pl(linhas.length, "atividade por concluir", "atividades por concluir")} de ${fd(ini, true)} a ${fd(fim, true)}${nConc ? ` · ${pl(nConc, "concluída não aparece", "concluídas não aparecem")}` : ""} · a negrito as vistoriadas neste relatório · linha vermelha: hoje</p>
+    <div class="rg-g-c" style="--hoje:${hojeX.toFixed(2)}">${porGrupos(linhas).map((g) => `<div class="rg-g-l rg-g-gr"><span class="rg-g-n" title="${esc(g.nome)}">${esc(g.nome)}</span><span class="rg-g-t"></span><span class="rg-g-p num">${g.xs.length}</span></div>${g.xs.map(fila).join("")}`).join("")}</div>
+    <p class="rv-nota rg-leg">${pl(linhas.length, "atividade por concluir", "atividades por concluir")} de ${fd(ini, true)} a ${fd(fim, true)}, por grupo${nConc ? ` · ${pl(nConc, "concluída não aparece", "concluídas não aparecem")}` : ""} · a negrito as vistoriadas neste relatório · linha vermelha: hoje</p>
   </div>`;
 }
 

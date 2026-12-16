@@ -1780,6 +1780,11 @@ button.pchip:hover { border-color: currentColor; }
 .rg-g-c { position: relative; }
 .rg-g-c::after { content: ""; position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #BE3A2B; left: calc(170px + 8px + (100% - 170px - 40px - 16px) * var(--hoje) / 100); pointer-events: none; }
 .rg-g-c .rg-g-l + .rg-g-l { border-top: 1px solid #f0f1ee; }
+.rg-g-c .rg-g-gr { min-height: 17px; margin-top: 4px; border-top: 1px solid #d5d9d4 !important; background: #f6f7f5; }
+.rg-g-c .rg-g-gr:first-child { margin-top: 0; }
+.rg-g-gr .rg-g-n { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #1a1e1c; }
+.rg-g-gr .rg-g-t { height: 17px; }
+.rg-g-gr .rg-g-p { color: #8a918c; }
 .rg-b { position: absolute; top: 3px; height: 8px; border-radius: 2px; overflow: hidden; box-sizing: border-box; }
 .rg-b i { position: absolute; left: 0; top: 0; bottom: 0; }
 .rg-g-t s { position: absolute; top: 12px; height: 2px; background: #9aa39d; text-decoration: none; }

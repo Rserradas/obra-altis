@@ -20,12 +20,14 @@ export function planoView() {
   const unidadesFil = S.unidades.filter((u) => (!p.bloco || u.bloco === p.bloco) && (!p.tipo || u.tipo === p.tipo)); p.soAtr = !!p.soAtr; p.editar = !!p.editar && can("executar");
   if (p.semConc == null) p.semConc = true; // por defeito, não mostrar o que já está 100% concluído
   const concluida = (a, r) => r.estado === "concluida" || pctEfetiva(a) >= 100;
-  const esconde = p.semConc && p.f !== "concluida";
+  const esconde = p.semConc && p.f !== "concluida" && p.f !== "concfisc";
+  // concluídas, mas o fiscal, na última vistoria que fez a essa atividade, deu menos de 100%
+  const concSemFiscal = (a, r) => r.estado === "concluida" && a.pctFiscal != null && a.pctFiscal !== "" && Number(a.pctFiscal) < 100;
   const hoje = S.hoje, lim = addDays(hoje, 14);
   const ESTADOS = [["todas", "Todas"], ["proximas", "Próximas 2 semanas"], ["nao_iniciada", "Não iniciadas"], ["em_curso", "Em curso"], ["bloqueada", "Bloqueadas"],
-    ["atrasada", "Atrasadas"], ["concluida", "Concluídas"], ["porconfirmar", "Datas por confirmar"]];
+    ["atrasada", "Atrasadas"], ["concluida", "Concluídas"], ["concfisc", "Concluídas, o fiscal diz que não"], ["porconfirmar", "Datas por confirmar"]];
   const TIPOS = [["", "Todas as frações"], ["Apartamento", "Apartamentos"], ["Loja", "Lojas"], ["Zona comum", "Zonas comuns"], ["Geral", "Geral"]];
-  const testa = (k, r) => {
+  const testa = (k, r, a) => {
     switch (k) {
       case "proximas": return r.estado !== "concluida" && (r.estado === "em_curso" || r.inicio <= lim);
       case "nao_iniciada": return r.estado === "por_iniciar" || r.estado === "bloqueada";
@@ -34,13 +36,14 @@ export function planoView() {
       case "bloqueada": return r.estado === "bloqueada";
       case "semplano": case "porconfirmar": return r.semPlano && r.estado !== "concluida";
       case "concluida": return r.estado === "concluida";
+      case "concfisc": return concSemFiscal(a, r);
       default: return true;
     }
   };
   const noGrupo = filtroGrupo(p.grupo);
   const qt = termosPesquisa(p.q); // várias palavras: todas têm de aparecer, sem ligar a acentos nem aos hífens dos códigos
   // filtros de "onde" e "o quê" (os estados contam-se sobre este conjunto)
-  const base = Object.values(S.acts).map((a) => ({ a, r: S.res.get(a.id) })).filter(({ a, r }) => {
+  const base0 = Object.values(S.acts).map((a) => ({ a, r: S.res.get(a.id) })).filter(({ a, r }) => {
     const u = S.uMap[a.unidade];
     if (!u) return false;
     if (u.teste && p.unidade !== u.id) return false; // as de teste só aparecem quando se escolhe essa fração
@@ -51,16 +54,17 @@ export function planoView() {
     if (!noGrupo(a)) return false;
     if (p.equipa === "_sem" ? !!a.equipa : p.equipa && a.equipa !== p.equipa) return false;
     if (p.soAtr && !r.atrasada) return false;
-    if (esconde && concluida(a, r)) return false;
     if (qt.length && !casaPesquisa(nomeAtiv(a) + " " + a.unidade + " " + a.ref + " " + (a.equipa || "") + " " + (u.nome || ""), qt)) return false;
     return true;
   });
-  const conta = Object.fromEntries(ESTADOS.map(([k]) => [k, base.filter(({ r }) => testa(k, r)).length]));
+  const base = esconde ? base0.filter(({ a, r }) => !concluida(a, r)) : base0;
+  const conta = Object.fromEntries(ESTADOS.map(([k]) => [k, base.filter(({ a, r }) => testa(k, r, a)).length]));
+  conta.concfisc = base0.filter(({ a, r }) => concSemFiscal(a, r)).length; // contam sempre, mesmo com Esconder concluídas
   if (esconde) conta.concluida = Object.values(S.acts).filter((a) => {
     const u = S.uMap[a.unidade], r = S.res.get(a.id);
     return u && (!p.bloco || u.bloco === p.bloco) && (!p.tipo || u.tipo === p.tipo) && (!p.unidade || a.unidade === p.unidade) && (!p.ativ || nomeAtiv(a) === p.ativ) && noGrupo(a) && (!p.equipa || a.equipa === p.equipa) && concluida(a, r);
   }).length;
-  const list = base.filter(({ r }) => testa(p.f, r));
+  const list = base.filter(({ a, r }) => testa(p.f, r, a));
   // ordenação: por coluna escolhida (clique no título) ou a ordem natural do filtro
   const ORDEM_EST = { em_curso: 0, bloqueada: 1, por_iniciar: 2, concluida: 3 };
   const natU = (u) => { const x = S.uMap[u]; return x ? [x.bloco, String(x.piso).padStart(2, "0"), u].join("|") : u; };
@@ -154,9 +158,10 @@ export function planoView() {
       <label class="f">Equipa<select class="inp" id="pe"><option value="">Todas</option><option value="_sem" ${p.equipa === "_sem" ? "selected" : ""}>Sem equipa</option>${S.equipasTodas.map((e) => `<option ${p.equipa === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></label>
       <label class="f" style="flex:1;min-width:180px">Procurar<input class="inp" id="pq" value="${esc(p.q)}" placeholder="Ex.: B-F503, louças, 2#10"></label>
       <label class="check" style="align-self:center"><input type="checkbox" id="psa" ${p.soAtr ? "checked" : ""}><span>Só atrasadas</span></label>
-      <label class="check" style="align-self:center" title="${p.f === "concluida" ? "Não se aplica ao ver as concluídas" : "Esconde as atividades 100% concluídas"}"><input type="checkbox" id="psc" ${p.semConc ? "checked" : ""} ${p.f === "concluida" ? "disabled" : ""}><span>Esconder concluídas</span></label>
+      <label class="check" style="align-self:center" title="${p.f === "concluida" || p.f === "concfisc" ? "Não se aplica ao ver as concluídas" : "Esconde as atividades 100% concluídas"}"><input type="checkbox" id="psc" ${p.semConc ? "checked" : ""} ${p.f === "concluida" || p.f === "concfisc" ? "disabled" : ""}><span>Esconder concluídas</span></label>
       ${filtrosAlterados() ? `<button class="btn sm repor-on" id="pclr" style="align-self:center">Limpar filtros</button>` : ""}
     </div>
+    ${p.f === "concfisc" ? `<div class="banner warn"><span>Estas atividades estão dadas como concluídas, mas na última vistoria que o fiscal fez a cada uma deu-lhe menos de 100% (a percentagem do fiscal está na coluna %, com a data ao passar o rato). Pode ter sido antes de a atividade ser concluída: nesse caso falta o fiscal voltar a ver. Quando o fiscal registar 100%, a atividade sai desta lista.</span></div>` : ""}
     ${p.f === "porconfirmar" ? `<div class="banner warn"><span>Estas atividades nunca tiveram data. A aplicação deu-lhes a primeira data possível: hoje, ou logo a seguir às anteriores. Corra a lista e, em cada uma, corrija a data (com Editar datas) ou confirme que está certa. Ao mudar uma data, a atividade sai desta lista.</span>${can("executar") && shown.length ? `<button class="btn sm" id="confTodas">Confirmar as ${shown.length} mostradas</button>` : ""}</div>` : ""}
     ${atr ? (() => {
       const n = p.selec.size, dis = n ? "" : "disabled";
@@ -322,7 +327,7 @@ export function estadoEdHTML(a, r) {
 /** As duas percentagens (empreiteiro e fiscal), com a que conta destacada; avisa quando não estão de acordo. */
 export function pctDuasHTML(a) {
   const e = Math.round(Number(a.pctEmp) || 0), f = a.pctFiscal == null ? null : Math.round(Number(a.pctFiscal));
-  if (a.concluido) return `<span class="p2 conta" title="Concluída">100%</span>`;
+  if (a.concluido) return f != null && f < 100 ? `<span class="p2wrap dif" title="${esc(`Concluída, mas o fiscal deu ${f}% na última vistoria${a.fiscalEm ? ", a " + fd(String(a.fiscalEm).slice(0, 10), true) : ""}.`)}"><span class="p2 conta">100%</span> · <span class="p2">F ${f}%</span></span>` : `<span class="p2 conta" title="Concluída">100%</span>`;
   if (f == null) return `<span class="p2 conta" title="Empreiteiro: ${e}%. Ainda sem vistoria do fiscal.">${e}%</span> <span class="p2 sv" title="Sem vistoria">· F s/v</span>`;
   const contaF = !!(a.fiscalEm && (!a.empEm || a.fiscalEm >= a.empEm));
   const dif = Math.abs(e - f) >= 15;
