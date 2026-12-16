@@ -186,7 +186,7 @@ export function planoView() {
       </div></div>`;
     })() : ""}
     <div class="note num">${list.length} atividade${list.length === 1 ? "" : "s"}${esconde ? ` · concluídas escondidas <button class="btn sm ghost" id="pmostra" style="min-height:24px;padding:0 6px;text-decoration:underline">mostrar</button>` : ""}</div>
-    ${shown.length ? `<div class="tbl-wrap"><table class="tbl ${ed ? "editing" : ""}"><thead><tr>${atr ? `<th class="ck"><input type="checkbox" id="atrCkAll" ${shown.length && shown.every(({ a }) => p.selec.has(a.id)) ? "checked" : ""} aria-label="Escolher todas"></th>` : ""}${[["unidade", "Fração"], ["atividade", "Atividade"], ["estado", "Estado"], ["inicio", ed ? "Início" : "Início previsto"], ["fim", ed ? "Fim" : "Fim previsto"], ["desvio", "Atraso"], ["pct", "% · F"]].map(([k, l]) => {
+    ${shown.length ? `<div class="tbl-wrap"><table class="tbl ${ed ? "editing" : ""}"><thead><tr>${atr ? `<th class="ck"><input type="checkbox" id="atrCkAll" ${shown.length && shown.every(({ a }) => p.selec.has(a.id)) ? "checked" : ""} aria-label="Escolher todas"></th>` : ""}${[["unidade", "Fração"], ["atividade", "Atividade"], ["estado", "Estado"], ["inicio", ed ? "Início" : "Início previsto"], ["fim", ed ? "Fim" : "Fim previsto"], ["desvio", "Atraso"], ["pct", "Empreiteiro · Fiscal"]].map(([k, l]) => {
       const on = p.sort && p.sort.col === k;
       return `<th aria-sort="${on ? (p.sort.dir === "desc" ? "descending" : "ascending") : "none"}"><button class="th-sort ${on ? "on" : ""}" data-sort="${k}" title="Ordenar por ${l.toLowerCase()}">${l}<span class="arr">${on ? (p.sort.dir === "desc" ? "▼" : "▲") : "↕"}</span></button></th>`;
     }).join("")}</tr></thead><tbody>
@@ -324,15 +324,17 @@ export function estadoEdHTML(a, r) {
   return `<div class="fpick estpick"><button type="button" class="pill st-${r.estado} estb" data-estm="${a.id}" aria-haspopup="menu" title="Mudar o estado">${ESTADO[r.estado]} ▾</button>
     <div class="fmenu" hidden data-estmenu="${a.id}" role="menu">${op.map(([k, l]) => `<button type="button" class="fopt" role="menuitem" data-esta="${a.id}|${k}"><span><b>${l}</b>${k === "ini" || k === "fim" ? `<small>${fd(S.hoje, true)}</small>` : ""}</span></button>`).join("")}</div></div>`;
 }
-/** As duas percentagens (empreiteiro e fiscal), com a que conta destacada; avisa quando não estão de acordo. */
+/** As duas percentagens, sempre: E (empreiteiro) e F (fiscal), com a que conta destacada; avisa quando não estão de acordo. */
 export function pctDuasHTML(a) {
-  const e = Math.round(Number(a.pctEmp) || 0), f = a.pctFiscal == null ? null : Math.round(Number(a.pctFiscal));
-  if (a.concluido) return f != null && f < 100 ? `<span class="p2wrap dif" title="${esc(`Concluída, mas o fiscal deu ${f}% na última vistoria${a.fiscalEm ? ", a " + fd(String(a.fiscalEm).slice(0, 10), true) : ""}.`)}"><span class="p2 conta">100%</span> · <span class="p2">F ${f}%</span></span>` : `<span class="p2 conta" title="Concluída">100%</span>`;
-  if (f == null) return `<span class="p2 conta" title="Empreiteiro: ${e}%. Ainda sem vistoria do fiscal.">${e}%</span> <span class="p2 sv" title="Sem vistoria">· F s/v</span>`;
-  const contaF = !!(a.fiscalEm && (!a.empEm || a.fiscalEm >= a.empEm));
+  const conc = !!a.concluido;
+  const e = conc ? 100 : Math.round(Number(a.pctEmp) || 0), f = a.pctFiscal == null || a.pctFiscal === "" ? null : Math.round(Number(a.pctFiscal));
+  const dataF = a.fiscalEm ? ", a " + fd(String(a.fiscalEm).slice(0, 10), true) : "";
+  if (f == null) return `<span class="p2wrap" title="${esc(`${conc ? "Concluída. " : ""}Empreiteiro: ${e}%. Ainda sem vistoria do fiscal.`)}"><span class="p2 conta">E ${e}%</span> · <span class="p2 sv">F s/v</span></span>`;
+  const contaF = !conc && !!(a.fiscalEm && (!a.empEm || a.fiscalEm >= a.empEm));
   const dif = Math.abs(e - f) >= 15;
-  const dica = `Empreiteiro ${e}%, fiscal ${f}%. Conta a ${contaF ? "do fiscal" : "do empreiteiro"}, por ser a mais recente.${dif ? " Diferença de " + Math.abs(e - f) + " pontos." : ""}`;
-  return `<span class="p2wrap ${dif ? "dif" : ""}" title="${esc(dica)}"><span class="p2 ${contaF ? "" : "conta"}">${e}%</span> · <span class="p2 ${contaF ? "conta" : ""}">F ${f}%</span></span>`;
+  const dica = conc ? `Concluída. Fiscal: ${f}% na última vistoria${dataF}.${f < 100 ? " O fiscal ainda não a dá por concluída." : ""}`
+    : `Empreiteiro ${e}%, fiscal ${f}%${dataF}. Conta a ${contaF ? "do fiscal" : "do empreiteiro"}, por ser a mais recente.${dif ? " Diferença de " + Math.abs(e - f) + " pontos." : ""}`;
+  return `<span class="p2wrap ${dif || (conc && f < 100) ? "dif" : ""}" title="${esc(dica)}"><span class="p2 ${contaF ? "" : "conta"}">E ${e}%</span> · <span class="p2 ${contaF ? "conta" : ""}">F ${f}%</span></span>`;
 }
 export const pctFiscalHTML = (a) => `<span class="p2 sv"> F ${a.pctFiscal == null ? "s/v" : Math.round(Number(a.pctFiscal)) + "%"}</span>`;
 export const pctEdHTML = (a) => `<label class="pct-ed" title="Percentagem feita (empreiteiro)"><input class="inp num" type="number" min="0" max="100" step="5" inputmode="numeric" data-pcted="${a.id}" value="${Math.round(Number(a.pctEmp) || 0)}" aria-label="Percentagem feita de ${esc(nomeAtiv(a))} em ${esc(a.unidade)}"><span>%</span></label>`;
