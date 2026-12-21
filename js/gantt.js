@@ -164,7 +164,8 @@ export function ganttView() {
     ${g.crit ? "" : niveisHTML()}
     <div class="gtop no-print-g">
       <div class="row" style="gap:6px"><button class="btn sm" id="gHoje" title="Mostrar o dia de hoje">Hoje</button>
-        <div class="chips" role="group" aria-label="Escala">${[["dia", "Dias"], ["semana", "Semanas"], ["mes", "Meses"]].map(([k, l]) => `<button class="chip ${g.zoom === k ? "on" : ""}" data-gz="${k}">${l}</button>`).join("")}</div></div>
+        <div class="chips" role="group" aria-label="Escala">${[["dia", "Dias"], ["semana", "Semanas"], ["mes", "Meses"]].map(([k, l]) => `<button class="chip ${g.zoom === k ? "on" : ""}" data-gz="${k}">${l}</button>`).join("")}</div>
+        ${g.full ? `<div class="chips gfull-bl" role="group" aria-label="Bloco">${["", ...blocos].map((b) => `<button class="chip ${g.bloco === b ? "on" : ""}" data-gb="${b}" aria-pressed="${g.bloco === b}">${b ? (b === "Geral" ? "Geral" : "Bloco " + b) : "Todos os blocos"}</button>`).join("")}</div>` : ""}</div>
       <div class="row" style="gap:6px">
         <button class="btn sm ${g.crit ? "pri" : ""}" id="gCrit" aria-pressed="${!!g.crit}" title="Mostrar só a cadeia de atividades que decide a data de fim">${g.crit ? "A ver o caminho crítico" : "Caminho crítico"}</button>
         <button class="btn sm" id="gPrint" title="Imprimir só o gráfico">Imprimir</button>
