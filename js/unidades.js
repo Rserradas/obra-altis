@@ -10,7 +10,7 @@ import { bindPendentes, pedirTexto, pendAberto, pendCriar, pendDe, pendFormHTML,
 import { bindDateInputs, bindEstadoPct, confirmar, dateInput, estadoEdHTML, pctEdHTML, perguntar } from "./plano.js";
 import { bindCommon } from "./previsao.js";
 import { pl } from "./segurar.js";
-import { DIAS_SEM, diaLocal, diaNome } from "./vistorias.js";
+import { DIAS_SEM, diaLocal, diaNome, ladoVist, meuAutorVist } from "./vistorias.js";
 
 /* ============================================================ unidades */
 export function segHTML(u) {
@@ -76,6 +76,9 @@ export function unidadeView(id) {
   if (!u) return { html: `<div class="empty">Fração não encontrada. <a href="#unidades">Voltar</a></div>` };
   const dv = u.atraso;
   const fiscal = can("vistoria");
+  // o empreiteiro também faz vistorias: o que regista conta sempre como do empreiteiro (percentagem do empreiteiro)
+  const vEmp = store.user.papel === "empreiteiro";
+  const vistOK = fiscal || vEmp;
   const tab = ui.unidadeTab;
   if (ui.uSemConc == null) ui.uSemConc = true;
   const concl = (a) => S.res.get(a.id).estado === "concluida" || pctEfetiva(a) >= 100;
@@ -138,20 +141,21 @@ export function unidadeView(id) {
   const temMud = (v) => v.pct != null || (v.fotos && v.fotos.length) || (v.coment && v.coment.trim());
   // vista: já mexeu nesta vistoria, ou já foi vistoriada hoje
   // a corrigir uma vistoria passada: "vista" é o que ficou registado nesse dia
-  const corrDia = fiscal ? vistCorrDia() : "";
+  const corrDia = vistOK ? vistCorrDia() : "";
   const regsDia = corrDia ? regsDoDia(u.id, corrDia) : {};
-  const vista = (a) => { const v = ui.vistoria[a.id]; return !!(v && (temMud(v) || v.confirmado)) || (corrDia ? !!regsDia[a.id] : !!(a.fiscalEm && diaLocal(a.fiscalEm) === S.hoje)); };
+  const vistoEm = (a) => (vEmp ? a.empEm : a.fiscalEm);
+  const vista = (a) => { const v = ui.vistoria[a.id]; return !!(v && (temMud(v) || v.confirmado)) || (corrDia ? !!regsDia[a.id] : !!(vistoEm(a) && diaLocal(vistoEm(a)) === S.hoje)); };
   const nVistas = visiveis.filter(vista).length;
   const rowsVist = visiveis.map((a) => {
     const r = S.res.get(a.id);
     const v = ui.vistoria[a.id];
     const npA = pendDe(u.id, a.id).filter(pendAberto).length;
-    const cur = v && v.pct != null ? v.pct : a.pctFiscal != null ? Math.round(a.pctFiscal) : null;
+    const cur = v && v.pct != null ? v.pct : vEmp ? Math.round(Number(a.pctEmp) || 0) : a.pctFiscal != null ? Math.round(a.pctFiscal) : null;
     const nf = v && v.fotos ? v.fotos.length : 0;
     const comAberto = v && (v.abrirC || (v.coment && v.coment.length));
     return `<div class="vrow ${vista(a) ? "vista" : ""}" id="vr-${a.id}">
       <div class="nm" style="display:flex;flex-direction:column;gap:3px;min-width:0"><b style="overflow-wrap:anywhere">${vista(a) ? `<span class="vok" aria-label="Vista">✓</span> ` : ""}${esc(nomeAtiv(a))}</b>
-        <small class="muted">Empreiteiro diz ${Math.round(a.pctEmp ?? 0)}% · <span class="pill st-${r.estado}" style="font-size:.7rem">${ESTADO[r.estado]}</span>${a.fiscalEm ? ` · última vistoria ${fdt(a.fiscalEm)}` : ""}</small>
+        <small class="muted">${vEmp ? `Fiscal ${a.pctFiscal != null ? `${Math.round(a.pctFiscal)}%${a.fiscalEm ? ` a ${fd(diaLocal(a.fiscalEm))}` : ""}` : "ainda sem vistoria"}` : `Empreiteiro diz ${Math.round(a.pctEmp ?? 0)}%`} · <span class="pill st-${r.estado}" style="font-size:.7rem">${ESTADO[r.estado]}</span>${vEmp ? (a.empEm ? ` · último registo seu ${fdt(a.empEm)}` : "") : a.fiscalEm ? ` · última vistoria ${fdt(a.fiscalEm)}` : ""}</small>
         ${a.fiscalNota ? `<small class="vult">Último comentário: ${esc(a.fiscalNota)}${can("vistoria") ? ` <button type="button" class="vult-ed" data-vced="${a.id}" title="Corrigir este comentário" aria-label="Corrigir o último comentário de ${esc(nomeAtiv(a))}">${ICON.lapis}</button>` : ""}</small>` : ""}
         ${corrDia ? `<small class="vcorr-n ${regsDia[a.id] ? "" : "nao"}">${regsDia[a.id] ? `A ${fd(corrDia)} ficou ${(() => { const d = regsDia[a.id].dados || {}; return [d.depois != null ? `<b>${d.depois}%</b>` : "sem percentagem", d.nota ? "com comentário" : "", d.nfotos ? pl(d.nfotos, "fotografia", "fotografias") : ""].filter(Boolean).join(", "); })()}` : `A ${fd(corrDia)} não foi registada`}</small>` : ""}</div>
       <div class="ctl">
@@ -161,9 +165,9 @@ export function unidadeView(id) {
         ${fotoPickerHTML(a.id, nf)}
       </div>
       <div class="vpct">${pctCtlHTML(a.id, cur, v && v.pct != null)}${(() => {
-        const ref = a.pctFiscal != null ? Math.round(a.pctFiscal) : Math.round(Number(a.pctEmp) || 0);
+        const ref = refVist(a);
         const on = v && v.confirmado;
-        return `<button type="button" class="btn sm vmant ${on ? "on" : ""}" data-vmant="${a.id}" aria-pressed="${!!on}" title="${a.pctFiscal != null ? "Vi e está igual à última vistoria" : "Vi e confirmo a percentagem do empreiteiro"}: fica registado que esta especialidade foi vistoriada">${on ? "✓ " : ""}${a.pctFiscal != null ? "Mantém" : "Confirma"} ${ref}%</button>`;
+        return `<button type="button" class="btn sm vmant ${on ? "on" : ""}" data-vmant="${a.id}" aria-pressed="${!!on}" title="${vEmp ? "Vi e está igual ao que já tinha registado" : a.pctFiscal != null ? "Vi e está igual à última vistoria" : "Vi e confirmo a percentagem do empreiteiro"}: fica registado que esta especialidade foi vistoriada">${on ? "✓ " : ""}${vEmp || a.pctFiscal != null ? "Mantém" : "Confirma"} ${ref}%</button>`;
       })()}</div>
       ${comAberto || nf ? `<div class="vextra">
         ${comAberto ? `<input class="inp" data-vct="${a.id}" value="${esc((v && v.coment) || "")}" placeholder="Comentário sobre ${esc(nomeAtiv(a).toLowerCase())}: o que viu, não conformidades">` : ""}
@@ -187,9 +191,9 @@ export function unidadeView(id) {
     </div>
     ${segHTML(u)}
     <div class="tabs">
-      ${fiscal ? `<button data-tab="vist" class="${tab === "vist" ? "on" : ""}">Vistoria</button>` : ""}
+      ${vistOK ? `<button data-tab="vist" class="${tab === "vist" ? "on" : ""}">Vistoria</button>` : ""}
       ${sitOK ? `<button data-tab="sit" class="${tab === "sit" ? "on" : ""}">Ponto de situação${nSit ? ` <span class="tab-n">${nSit}</span>` : ""}</button>` : ""}
-      <button data-tab="ativ" class="${tab === "ativ" || (tab === "vist" && !fiscal) || (tab === "sit" && !sitOK) ? "on" : ""}">Atividades</button>
+      <button data-tab="ativ" class="${tab === "ativ" || (tab === "vist" && !vistOK) || (tab === "sit" && !sitOK) ? "on" : ""}">Atividades</button>
       <button data-tab="pend" class="${tab === "pend" ? "on" : ""}">Pendentes${nPend ? ` <span class="tab-n">${nPend}</span>` : ""}</button>
       <button data-tab="fotos" class="${tab === "fotos" ? "on" : ""}">Fotografias</button>
       ${can("executar") && tab !== "vist" && tab !== "sit" && tab !== "fotos" && tab !== "pend" && !delM ? `<button id="uEdit" class="tab-act ${edU ? "on" : ""}">${edU ? "Terminar edição" : "Editar datas"}</button>` : ""}
@@ -198,12 +202,12 @@ export function unidadeView(id) {
     ${delM && tab !== "pend" && tab !== "fotos" && tab !== "sit" ? `<div class="banner warn udel-bar"><span>Escolha as atividades de ${esc(u.id)} que quer eliminar. <b class="num" id="uDelN">${delSel.size ? `${delSel.size} escolhida${delSel.size === 1 ? "" : "s"}` : "Nenhuma escolhida"}</b></span>
       <span class="row" style="gap:6px"><button class="btn sm" id="uDelTodas">${visiveis.length && visiveis.every((a) => delSel.has(a.id)) ? "Tirar todas" : "Escolher todas as que estão à vista"}</button><button class="btn sm warn" id="uDelOk" ${delSel.size ? "" : "disabled"}>Eliminar ${delSel.size || ""} ${delSel.size === 1 ? "atividade" : "atividades"}</button><button class="btn sm ghost" id="uDelNao">Cancelar</button></span></div>` : ""}
     ${edU && tab === "ativ" ? `<div class="banner">Altere as datas e a percentagem de cada atividade, ou toque no estado para a iniciar ou concluir hoje. Cada alteração fica guardada logo e as atividades seguintes acertam-se sozinhas.</div>` : ""}
-    ${tab === "vist" && fiscal ? `<section class="pd-vist ${pendVist.length ? "" : "vazio"}"><div class="card-h"><h2>Pendentes deste apartamento <span class="note num">${pendVist.length}</span></h2>
+    ${tab === "vist" && vistOK ? `${vEmp ? `<div class="banner vemp-b"><span><b>Vistoria do empreiteiro.</b> O que registar aqui fica como do empreiteiro: a percentagem é a do empreiteiro (não a do fiscal) e o relatório deste dia aparece nos Relatórios de vistoria como feito pelo empreiteiro. Uma percentagem acima de 0 inicia a atividade e 100% conclui-a hoje.</span></div>` : ""}<section class="pd-vist ${pendVist.length ? "" : "vazio"}"><div class="card-h"><h2>Pendentes deste apartamento <span class="note num">${pendVist.length}</span></h2>
           <button class="btn sm" data-pdabrir>${(ui.pdFormAberto || {})[u.id] ? "Fechar" : "+ Novo pendente"}</button></div>
         ${pendVist.length ? `<p class="note" style="margin:0">Se já está bem, carregue em «Concluído?»; se não, em «Ainda não está».</p><div class="pd-lista">${pendListaHTML(pendVist, { semFechados: true, resolvidosPrimeiro: true })}</div>` : ""}
         ${(ui.pdFormAberto || {})[u.id] ? pendFormHTML(u.id) : ""}</section>
       ${vistDiaHTML(u.id, corrDia)}
-      <label class="f">Nota da vistoria (opcional)<input class="inp" id="vnota" value="${esc(ui.vnota || "")}" placeholder="Ex.: humidade no teto do WC, falta silicone na base de duche"></label>
+      <label class="f">Nota da vistoria (opcional)<input class="inp" id="vnota" value="${esc(ui.vnota || "")}" placeholder="${vEmp ? "Ex.: falta acabar o rodapé da sala, aguarda material" : "Ex.: humidade no teto do WC, falta silicone na base de duche"}"></label>
       ${barraConc}
       <div class="arows">${rowsVist || `<div class="empty">Tudo concluído nesta fração.</div>`}</div>
       <h3 style="margin-top:6px">Fotografias desta fração</h3>
@@ -224,7 +228,7 @@ export function unidadeView(id) {
       : `${barraConc}<div class="arows">${rowsAtiv || `<div class="empty">${u.acts.length ? "Tudo concluído nesta fração. Desligue \"Esconder concluídas\" para ver o histórico." : can("criar") ? "Esta fração ainda não tem atividades. Crie a primeira com + Nova atividade nesta fração, lá em cima." : "Esta fração ainda não tem atividades."}</div>`}</div>
          <p class="note">Barra: previsão. Traço vermelho: hoje. E e F: percentagem declarada pelo empreiteiro e verificada pelo fiscal. Passe o rato por cima de uma linha para ver o detalhe.</p>`}
     ${store.user.papel === "dono" && tab !== "vist" ? `<div class="perigo">${ui.delUnit && ui.delUnit.id === u.id ? delUnidadeHTML(u) : `<button class="btn sm ghost perigo-b" id="delU">Eliminar esta fração</button><span class="note">Apaga a fração e todas as suas atividades. ${u.teste ? "Pede o código para confirmar." : "Pede confirmação três vezes."}</span>`}</div>` : ""}`;
-  if (tab === "vist" && !fiscal) ui.unidadeTab = "ativ";
+  if (tab === "vist" && !vistOK) ui.unidadeTab = "ativ";
   if (tab === "sit" && !sitOK) ui.unidadeTab = "ativ";
   return { html, bind: () => bindUnidade(u) };
 }
@@ -240,7 +244,7 @@ export function bindUnidade(u) {
   bindEstadoPct(document.querySelector("#view") || document);
   document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { ui.unidadeTab = b.dataset.tab; render(); }));
   if (ui.unidadeTab !== "sit") bindPctCtl(document.querySelector("#view") || document,
-    (id) => { const v = ui.vistoria[id], a = S.acts[id]; return v && v.pct != null ? v.pct : a.pctFiscal != null ? Math.round(a.pctFiscal) : Math.round(a.pctEmp ?? 0); },
+    (id) => { const v = ui.vistoria[id], a = S.acts[id]; return v && v.pct != null ? v.pct : refVist(a); },
     (id, val) => { ui.vistoria[id] = { ...(ui.vistoria[id] || { unidade: u.id }), unidade: u.id, pct: val, confirmado: false }; render(); });
   const vist = (id) => (ui.vistoria[id] = { ...(ui.vistoria[id] || { unidade: u.id }), unidade: u.id });
   const view = document.querySelector("#view");
@@ -248,7 +252,7 @@ export function bindUnidade(u) {
     bindFotoPickers(view, (id, fotos) => { const v = vist(id); v.fotos = (v.fotos || []).concat(fotos); render(); });
     view.querySelectorAll("[data-vmant]").forEach((b) => (b.onclick = () => {
       const id = b.dataset.vmant, a = S.acts[id], v = vist(id);
-      const ref = a.pctFiscal != null ? Math.round(a.pctFiscal) : Math.round(Number(a.pctEmp) || 0);
+      const ref = refVist(a);
       if (v.confirmado) { v.confirmado = false; v.pct = null; } else { v.confirmado = true; v.pct = ref; }
       render();
     }));
@@ -302,18 +306,42 @@ export function bindUnidade(u) {
       const patch = {};
       // numa correção, a atividade só muda se não houver uma vistoria mais recente do que esse dia
       const maisRecente = (quando) => !!(corrDia && quando && quando > emV);
-      if (v.pct != null && !maisRecente(a.fiscalEm)) Object.assign(patch, { pctFiscal: v.pct, fiscalEm: emV, fiscalPor: store.user.email });
-      else if (v.pct != null) naoAplic.push(nomeAtiv(a));
-      if (texto && !maisRecente(a.fiscalNotaEm)) Object.assign(patch, { fiscalNota: texto, fiscalNotaEm: emV });
       const ref = corrDia ? refCorrecao(a, corrDia) : null;
-      const emp = ref && ref.emp != null ? ref.emp : Math.round(Number(a.pctEmp) || 0);
-      const partes = [v.pct != null ? `${v.pct}% (empreiteiro dizia ${emp}%)${v.confirmado ? ", confirmado sem alteração" : ""}` : "", nf ? `${nf} fotografia${nf > 1 ? "s" : ""}` : "", texto ? "comentário: " + texto : ""].filter(Boolean);
-      const antes = ref ? ref.antes : a.pctFiscal != null ? Math.round(a.pctFiscal) : null;
-      const confirmado = !!v.confirmado && v.pct != null && v.pct === (antes != null ? antes : emp);
-      const dados = { esp: nomeAtiv(a), antes, depois: v.pct ?? null, emp, nota: texto || null, nfotos: nf, confirmado, ...(corrDia ? { correcao: true } : {}) };
+      const autor = meuAutorVist();
+      let dados, txt;
+      if (autor === "empreiteiro") {
+        // vistoria do empreiteiro: a percentagem é a do empreiteiro; nunca mexe na do fiscal
+        const antes = ref ? ref.antes : Math.round(Number(a.pctEmp) || 0);
+        const fisc = a.pctFiscal != null ? Math.round(a.pctFiscal) : null;
+        if (v.pct != null && !maisRecente(a.empEm)) {
+          Object.assign(patch, { pctEmp: v.pct, empEm: emV });
+          if (!corrDia) { // como no ponto de situação: acima de 0 inicia, 100 conclui hoje, menos de 100 reabre
+            const r = S.res.get(id), hoje = S.hoje;
+            const ini = a.realInicio || (r && r.prevIni && r.prevIni <= hoje ? r.prevIni : hoje);
+            if (v.pct >= 100 && !a.concluido) Object.assign(patch, { realInicio: ini, realFim: hoje, concluido: true });
+            else if (v.pct > 0 && !a.realInicio) patch.realInicio = hoje;
+            if (v.pct < 100 && a.concluido) Object.assign(patch, { concluido: false, realFim: null });
+          }
+        } else if (v.pct != null) naoAplic.push(nomeAtiv(a));
+        const confirmado = !!v.confirmado && v.pct != null && v.pct === antes;
+        const partes = [v.pct != null ? `${v.pct}% (fiscal: ${fisc == null ? "sem vistoria" : fisc + "%"})${v.confirmado ? ", confirmado sem alteração" : ""}` : "", nf ? `${nf} fotografia${nf > 1 ? "s" : ""}` : "", texto ? "comentário: " + texto : ""].filter(Boolean);
+        dados = { esp: nomeAtiv(a), autor, antes, depois: v.pct ?? null, emp: v.pct ?? antes, fisc, nota: texto || null, nfotos: nf, confirmado, ...(corrDia ? { correcao: true } : {}) };
+        txt = partes.join(", ");
+      } else {
+        if (v.pct != null && !maisRecente(a.fiscalEm)) Object.assign(patch, { pctFiscal: v.pct, fiscalEm: emV, fiscalPor: store.user.email });
+        else if (v.pct != null) naoAplic.push(nomeAtiv(a));
+        if (texto && !maisRecente(a.fiscalNotaEm)) Object.assign(patch, { fiscalNota: texto, fiscalNotaEm: emV });
+        const emp = ref && ref.emp != null ? ref.emp : Math.round(Number(a.pctEmp) || 0);
+        const partes = [v.pct != null ? `${v.pct}% (empreiteiro dizia ${emp}%)${v.confirmado ? ", confirmado sem alteração" : ""}` : "", nf ? `${nf} fotografia${nf > 1 ? "s" : ""}` : "", texto ? "comentário: " + texto : ""].filter(Boolean);
+        const antes = ref ? ref.antes : a.pctFiscal != null ? Math.round(a.pctFiscal) : null;
+        const confirmado = !!v.confirmado && v.pct != null && v.pct === (antes != null ? antes : emp);
+        dados = { esp: nomeAtiv(a), autor, antes, depois: v.pct ?? null, emp, nota: texto || null, nfotos: nf, confirmado, ...(corrDia ? { correcao: true } : {}) };
+        txt = partes.join(", ");
+      }
+      const quem = autor === "empreiteiro" ? " do empreiteiro" : "";
       await store.updateAtividade(id, patch, corrDia
-        ? { tipo: "vistoria", em: emV, corrigidoEm: agora, texto: `Correção da vistoria de ${fd(corrDia, true)}, ${nomeAtiv(a)} em ${a.unidade}: ${partes.join(", ")}`, dados }
-        : { tipo: "vistoria", texto: `Vistoria ${nomeAtiv(a)} em ${a.unidade}: ${partes.join(", ")}`, dados });
+        ? { tipo: "vistoria", autor, em: emV, corrigidoEm: agora, texto: `Correção da vistoria${quem} de ${fd(corrDia, true)}, ${nomeAtiv(a)} em ${a.unidade}: ${txt}`, dados }
+        : { tipo: "vistoria", autor, texto: `Vistoria${quem} ${nomeAtiv(a)} em ${a.unidade}: ${txt}`, dados });
       delete ui.vistoria[id]; n++;
     }
     ui.vnota = "";
@@ -334,6 +362,8 @@ export function bindUnidade(u) {
 /* ============================================================ corrigir uma vistoria passada
    Por defeito, o que o fiscal guarda é a vistoria de hoje. Se escolher um dia anterior, o que guardar fica nesse dia
    (no relatório desse dia, marcado como correção), um segundo depois do último registo que já lá estava. */
+/** Percentagem de partida na vistoria: a do empreiteiro, para o empreiteiro; a última do fiscal (ou a do empreiteiro), para o fiscal e o dono. */
+export const refVist = (a) => (store.user.papel === "empreiteiro" ? Math.round(Number(a.pctEmp) || 0) : a.pctFiscal != null ? Math.round(a.pctFiscal) : Math.round(Number(a.pctEmp) || 0));
 export const vistCorrDia = () => (ui.vistCorr && ui.vistCorr.dia && ui.vistCorr.dia < S.hoje ? ui.vistCorr.dia : "");
 /** Registos de vistoria (sem os dos pendentes), carregados uma vez por sessão para escolher e corrigir dias. */
 export async function carregarHistVist(forcar) {
@@ -370,14 +400,17 @@ export function emCorrecao(dia) {
   const fimDia = new Date(dia + "T23:59:59").getTime();
   return new Date(ult ? Math.min(new Date(ult).getTime() + 1000, fimDia) : new Date(dia + "T18:00:00").getTime()).toISOString();
 }
-/** Percentagem do fiscal antes desse dia e a do empreiteiro nesse dia, para o registo da correção. */
+/** Percentagem antes desse dia (do mesmo lado: fiscal e dono, ou empreiteiro) e a do empreiteiro nesse dia, para o registo da correção. */
 export function refCorrecao(a, dia) {
   const ini = new Date(dia + "T00:00:00").toISOString();
-  const doDia = histRegs().filter((r) => r.ativ === a.id && diaLocal(r.em) === dia).sort((x, y) => x.em.localeCompare(y.em));
+  const lado = ladoVist({ autor: meuAutorVist() });
+  const meus = histRegs().filter((r) => r.ativ === a.id && ladoVist(r) === lado);
+  const doDia = meus.filter((r) => diaLocal(r.em) === dia).sort((x, y) => x.em.localeCompare(y.em));
   const d0 = doDia.length && doDia[0].dados ? doDia[0].dados : null;
   if (d0 && "antes" in d0) return { antes: d0.antes, emp: d0.emp };
-  const ant = histRegs().filter((r) => r.ativ === a.id && r.em < ini).sort((x, y) => y.em.localeCompare(x.em))[0];
+  const ant = meus.filter((r) => r.em < ini).sort((x, y) => y.em.localeCompare(x.em))[0];
   if (ant) return { antes: ant.dados && ant.dados.depois != null ? ant.dados.depois : null, emp: null };
+  if (lado === "emp") return { antes: a.empEm && a.empEm < ini ? Math.round(Number(a.pctEmp) || 0) : null, emp: null };
   return { antes: a.pctFiscal != null && a.fiscalEm && a.fiscalEm < ini ? Math.round(a.pctFiscal) : null, emp: null };
 }
 export const diaCurto = (dia) => `${DIAS_SEM[new Date(dia + "T12:00:00").getDay()]}, ${fd(dia, dia.slice(0, 4) !== S.hoje.slice(0, 4))}`;

@@ -750,6 +750,21 @@ button.kpi { font: inherit; cursor: pointer; }
 .vdias { display: flex; flex-direction: column; gap: 8px; }
 .vdia { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; cursor: pointer; }
 .vdia.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+/* quem fez a vistoria: dono de obra, fiscal ou empreiteiro */
+.vaut { display: inline-block; vertical-align: 1px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; letter-spacing: .02em; color: #fff; background: #5b6470; white-space: nowrap; }
+.vaut.aut-dono { background: #2b3a55; }
+.vaut.aut-fiscal { background: #1f6fb2; }
+.vaut.aut-empreiteiro { background: #b45f12; }
+.vaut-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: #5b6470; }
+.vaut-dot.aut-dono { background: #2b3a55; }
+.vaut-dot.aut-fiscal { background: #1f6fb2; }
+.vaut-dot.aut-empreiteiro { background: #b45f12; }
+.vdia.aut-empreiteiro { border-left: 4px solid #b45f12; }
+.vdia.aut-fiscal { border-left: 4px solid #1f6fb2; }
+.vdia.aut-dono { border-left: 4px solid #2b3a55; }
+.vf-aut { align-items: flex-end; }
+.vemp-b { border-left: 4px solid #b45f12; }
+@media print { .vaut { color: #000; background: none !important; border: 1px solid #555; } }
 .vdia input { width: 18px; height: 18px; accent-color: var(--accent); }
 .vd-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .vd-t small { color: var(--muted); }
